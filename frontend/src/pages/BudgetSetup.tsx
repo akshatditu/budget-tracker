@@ -5,7 +5,7 @@ import {
   useAnnualBudget, useCategories, useSubcategories, useBudgetMutations, useCatalogMutations,
 } from "../api/hooks";
 import { money, moneyCompact, sectionColor } from "../lib/format";
-import { Card, EditableNumber, Button, Input, Modal, Field, Sheet } from "../components/ui";
+import { Card, EditableNumber, EditableText, ProgressBar, Button, Input, Modal, Field, Sheet } from "../components/ui";
 import RegenerateBudget from "../components/RegenerateBudget";
 import ReviseBudget from "../components/ReviseBudget";
 import type { AnnualBudgetRow, Category, Subcategory } from "../types/api";
@@ -38,6 +38,12 @@ function ItemDetailSheet({ year, catName, item, budget, onClose }: {
   const { setAnnual, setAnnualRevised } = useBudgetMutations(year);
   const { updateSubcategory, deleteSubcategory } = useCatalogMutations(year);
 
+  const nameRow = (
+    <div className="flex items-center justify-between gap-3 rounded-[var(--radiusXs)] bg-surface2 px-3 py-1.5">
+      <span className="text-xs font-semibold text-dim">Name</span>
+      <div className="w-44"><EditableText value={item.name} onCommit={(name) => updateSubcategory.mutate({ id: item.id, name })} className="text-right text-[13px] font-bold" /></div>
+    </div>
+  );
   const editRow = (label: string, value: number, onCommit: (v: number) => void) => (
     <div className="flex items-center justify-between rounded-[var(--radiusXs)] bg-surface2 px-3 py-1.5">
       <span className="text-xs font-semibold text-dim">{label}</span>
@@ -63,8 +69,9 @@ function ItemDetailSheet({ year, catName, item, budget, onClose }: {
       }
     >
       <div className="mt-4 space-y-2.5">
+        {nameRow}
         {editRow("Initial annual", budget.initial_annual, (v) => setAnnual.mutate({ subcategory_id: item.id, initial_amount: v }))}
-        {statRow("Per month", budget.initial_annual / 12)}
+        {editRow("Per month", budget.initial_annual / 12, (v) => setAnnual.mutate({ subcategory_id: item.id, initial_amount: v * 12 }))}
         {editRow("Revised annual", budget.revised_annual, (v) => setAnnualRevised.mutate({ subcategory_id: item.id, revised_amount: v }))}
         {statRow("Revised YTD", budget.ytd_revised)}
       </div>
@@ -169,8 +176,20 @@ export default function BudgetSetup() {
     items: subs.filter((s) => s.category_id === c.id),
   }));
 
-  const grandInitial = budget.reduce((a, b) => a + b.initial_annual, 0);
-  const grandRevised = budget.reduce((a, b) => a + b.revised_annual, 0);
+  const ZERO = { initial_annual: 0, revised_annual: 0, ytd_revised: 0 };
+  const sectionTotals = subsByCat.map((c) => {
+    const rows = c.items.map((it) => budgetBySub[it.id] ?? ZERO);
+    return {
+      ...c,
+      initial: rows.reduce((a, b) => a + b.initial_annual, 0),
+      revised: rows.reduce((a, b) => a + b.revised_annual, 0),
+      ytd: rows.reduce((a, b) => a + b.ytd_revised, 0),
+    };
+  });
+  const grandInitial = sectionTotals.reduce((a, c) => a + c.initial, 0);
+  const grandRevised = sectionTotals.reduce((a, c) => a + c.revised, 0);
+  const investRevised = sectionTotals.filter((c) => c.kind === "investment").reduce((a, c) => a + c.revised, 0);
+  const revisionDelta = grandRevised - grandInitial;
 
   const addSub = (catId: number) => {
     if (!newSubName.trim()) return;
@@ -202,10 +221,43 @@ export default function BudgetSetup() {
         </div>
       </div>
 
-      <div className="hidden grid-cols-1 gap-4 sm:grid-cols-3 lg:grid">
-        <Card><div className="text-xs uppercase text-muted">Initial annual</div><div className="mt-1 text-2xl font-semibold">{money(grandInitial)}</div></Card>
-        <Card><div className="text-xs uppercase text-muted">Revised annual (rolled up)</div><div className="mt-1 text-2xl font-semibold">{money(grandRevised)}</div></Card>
-        <Card><div className="text-xs uppercase text-muted">Sections / Items</div><div className="mt-1 text-2xl font-semibold">{categories.length} / {subs.length}</div></Card>
+      {/* Plan summary: monthly first, then section-wise. Monthly = current (revised) annual plan ÷ 12. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <Card title="Your plan">
+          <div className="text-[10.5px] font-bold uppercase tracking-[.05em] text-dim">Per month</div>
+          <div className="num mt-1 text-[28px] font-extrabold tracking-tight text-ink">{money(grandRevised / 12)}</div>
+          <div className="text-xs font-medium text-dim">{money(grandRevised)} for the year · {subs.length} items in {categories.length} sections</div>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between"><dt className="text-muted">Spending / month</dt><dd className="num font-medium">{money((grandRevised - investRevised) / 12)}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted">Investing / month</dt><dd className="num font-medium">{money(investRevised / 12)}</dd></div>
+            <div className="flex justify-between border-t border-line pt-2"><dt className="text-muted">Initial annual plan</dt><dd className="num font-medium">{money(grandInitial)}</dd></div>
+            <div className="flex justify-between">
+              <dt className="text-muted" title="Sum of month-by-month revisions made in the Month view">Changed by revisions</dt>
+              <dd className={`num font-semibold ${revisionDelta < 0 ? "text-pos" : revisionDelta > 0 ? "text-neg" : ""}`}>
+                {revisionDelta > 0 ? "+" : revisionDelta < 0 ? "−" : ""}{money(Math.abs(revisionDelta))}
+              </dd>
+            </div>
+          </dl>
+        </Card>
+        <div className="grid grid-cols-2 gap-3 lg:gap-4">
+          {sectionTotals.map((c) => (
+            <div key={c.id} className="min-w-0 rounded-[var(--radius)] border border-line bg-surface p-4 shadow-[var(--shadow)] lg:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2 truncate text-[14.5px] font-extrabold">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: sectionColor(c.name) }} />{c.name}
+                </span>
+                <span className="hidden shrink-0 text-xs font-medium text-dim sm:inline">{c.items.length} items</span>
+              </div>
+              <div className="num mt-2 text-[20px] font-extrabold tracking-tight text-ink lg:text-[23px]">
+                {money(c.revised / 12)}<span className="text-xs font-semibold text-dim"> /mo</span>
+              </div>
+              <div className="mt-0.5 text-xs font-medium text-dim">
+                {money(c.revised)} / yr · {grandRevised > 0 ? Math.round((c.revised / grandRevised) * 100) : 0}% of plan
+              </div>
+              <div className="mt-3"><ProgressBar value={c.revised} max={grandRevised} color={sectionColor(c.name)} /></div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {subsByCat.map((cat) => (
@@ -249,6 +301,21 @@ export default function BudgetSetup() {
           {cat.items.length === 0 && (
             <div className="border-t border-line py-3 text-center text-xs text-dim">No items yet.</div>
           )}
+          {cat.items.length > 0 && (() => {
+            const t = sectionTotals.find((c) => c.id === cat.id)!;
+            return (
+              <div className="flex items-center justify-between gap-3 border-t-2 border-line py-[11px]">
+                <div>
+                  <div className="text-sm font-extrabold">Total</div>
+                  <div className="mt-px text-[11px] font-semibold text-dim">Initial {moneyCompact(t.initial)} · {moneyCompact(t.revised / 12)}/mo</div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="num text-[14.5px] font-extrabold">{money(t.revised)}</div>
+                  <div className="text-[10.5px] font-semibold text-dim">revised</div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Desktop section card + table */}
@@ -275,11 +342,15 @@ export default function BudgetSetup() {
                 const b = budgetBySub[it.id] ?? { initial_annual: 0, revised_annual: 0, ytd_revised: 0 };
                 return (
                   <tr key={it.id} className="border-t border-line">
-                    <td className="py-1.5 font-medium">{it.name}</td>
+                    <td className="py-1.5 font-medium">
+                      <div className="-ml-2"><EditableText value={it.name} onCommit={(name) => updateSubcategory.mutate({ id: it.id, name })} /></div>
+                    </td>
                     <td className="py-1.5">
                       <EditableNumber value={b.initial_annual} onCommit={(v) => setAnnual.mutate({ subcategory_id: it.id, initial_amount: v })} />
                     </td>
-                    <td className="py-1.5 pr-2 text-right text-muted">{money(b.initial_annual / 12)}</td>
+                    <td className="py-1.5">
+                      <EditableNumber value={b.initial_annual / 12} onCommit={(v) => setAnnual.mutate({ subcategory_id: it.id, initial_amount: v * 12 })} className="text-muted" />
+                    </td>
                     <td className="py-1.5">
                       <EditableNumber value={b.revised_annual} onCommit={(v) => setAnnualRevised.mutate({ subcategory_id: it.id, revised_amount: v })} />
                     </td>
@@ -314,6 +385,21 @@ export default function BudgetSetup() {
                 <tr><td colSpan={7} className="py-3 text-center text-xs text-muted">No items yet.</td></tr>
               )}
             </tbody>
+            {cat.items.length > 0 && (() => {
+              const t = sectionTotals.find((c) => c.id === cat.id)!;
+              return (
+                <tfoot>
+                  <tr className="border-t-2 border-line font-bold">
+                    <td className="pt-2.5">Total</td>
+                    <td className="num pt-2.5 pr-2 text-right">{money(t.initial)}</td>
+                    <td className="num pt-2.5 pr-2 text-right">{money(t.initial / 12)}</td>
+                    <td className="num pt-2.5 pr-2 text-right">{money(t.revised)}</td>
+                    <td className="num pt-2.5 pr-2 text-right">{money(t.ytd)}</td>
+                    <td colSpan={2}></td>
+                  </tr>
+                </tfoot>
+              );
+            })()}
           </table>
           </div>
         </Card>

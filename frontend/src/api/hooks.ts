@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { api } from "../lib/api";
 import type {
@@ -430,8 +430,14 @@ export const useAssetMutations = () => {
 };
 
 // ---- rollup / dashboard ----
-export const useRollup = (year: number) =>
-  useQuery({ queryKey: ["rollup", year], queryFn: () => get<Rollup>(`/years/${year}/rollup`), enabled: !!year });
+/** `month` scopes sections/items/totals to that month; omit it for the whole year. */
+export const useRollup = (year: number, month?: number) =>
+  useQuery({
+    queryKey: month ? ["rollup", year, month] : ["rollup", year],
+    queryFn: () => get<Rollup>(`/years/${year}/rollup`, month ? { month } : undefined),
+    enabled: !!year,
+    placeholderData: keepPreviousData,
+  });
 export const useDashboard = (year: number) =>
   useQuery({ queryKey: ["dashboard", year], queryFn: () => get<Dashboard>(`/years/${year}/dashboard`), enabled: !!year });
 

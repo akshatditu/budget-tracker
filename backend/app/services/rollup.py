@@ -221,13 +221,14 @@ def month_view(db: Session, by: BudgetYear, user, month: int) -> dict:
     }
 
 
-def _subcat_annual(spent, budgets, sub_id, year_elapsed) -> dict:
-    annual_initial = sum(budgets.get((sub_id, m), (0.0, 0.0))[0] for m in MONTHS)
-    annual_revised = sum(budgets.get((sub_id, m), (0.0, 0.0))[1] for m in MONTHS)
-    annual_spent = sum(spent.get((sub_id, m), 0.0) for m in MONTHS)
+def _subcat_annual(spent, budgets, sub_id, year_elapsed, months=MONTHS) -> dict:
+    """Roll a sub-item up over `months` (the whole year by default, or a single month)."""
+    annual_initial = sum(budgets.get((sub_id, m), (0.0, 0.0))[0] for m in months)
+    annual_revised = sum(budgets.get((sub_id, m), (0.0, 0.0))[1] for m in months)
+    annual_spent = sum(spent.get((sub_id, m), 0.0) for m in months)
     set_aside = 0.0
     overspent = 0.0
-    for m in range(1, year_elapsed + 1):
+    for m in (m for m in months if m <= year_elapsed):
         revised = budgets.get((sub_id, m), (0.0, 0.0))[1]
         sp = spent.get((sub_id, m), 0.0)
         # set_aside is floored at 0 (you can't set aside negative money) — overspend
@@ -284,7 +285,10 @@ def top_spending_subcats(db: Session, by: BudgetYear, user, limit=5) -> list[dic
     return _rank_top_subcats(spent, categories, subs_by_cat, elapsed_months(by.year), limit)
 
 
-def annual_rollup(db: Session, by: BudgetYear, user) -> dict:
+def annual_rollup(db: Session, by: BudgetYear, user, month: int | None = None) -> dict:
+    """Year rollup. With `month`, sections/items/totals cover only that month (same math,
+    one-month window); spend_grid/budget_grid/income_by_month always span all 12 months."""
+    scope = [month] if month else MONTHS
     categories, subs_by_cat = _active_structure(db, user.id, by.year)
     spent = _spent_by_subcat_month(db, by.id)
     budgets = _budget_by_subcat_month(db, by.id)
@@ -303,7 +307,7 @@ def annual_rollup(db: Session, by: BudgetYear, user) -> dict:
         sec_month_spend = [0.0] * 12
         sec_month_budget = [0.0] * 12
         for sub in subs_by_cat.get(cat.id, []):
-            a = _subcat_annual(spent, budgets, sub.id, year_elapsed)
+            a = _subcat_annual(spent, budgets, sub.id, year_elapsed, scope)
             items.append({"subcategory_id": sub.id, "name": sub.name, **a})
             for k in sec_annual:
                 sec_annual[k] += a[k]
@@ -344,6 +348,7 @@ def annual_rollup(db: Session, by: BudgetYear, user) -> dict:
     income_total = sum(incomes.values())
     return {
         "year": by.year,
+        "month": month,
         "month_names": MONTH_NAMES,
         "sections": sections,
         "spend_grid": spend_grid,
@@ -358,6 +363,6 @@ def annual_rollup(db: Session, by: BudgetYear, user) -> dict:
             "overspent": sum(s["totals"]["overspent"] for s in sections if s["kind"] != "investment"),
             "available": sum(s["totals"]["available"] for s in sections if s["kind"] != "investment"),
             "invested": sum(s["totals"]["spent"] for s in sections if s["kind"] == "investment"),
-            "income": income_total,
+            "income": incomes.get(month, 0.0) if month else income_total,
         },
     }
