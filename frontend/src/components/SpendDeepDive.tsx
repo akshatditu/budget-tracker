@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { money, sectionColor } from "../lib/format";
+import { exportCsv, exportXlsx, slug, type ExportTable } from "../lib/export";
 import type { CategoryKind, Rollup, RollupItem } from "../types/api";
 
 /* Annual rollup "Spend deep dive": category/status filters → KPI strip → category mix →
@@ -139,7 +140,7 @@ function Track({ segs, tick, h = 14 }: { segs: { from: number; to: number; color
 
 // ───────────────────────────── main view ─────────────────────────────
 
-export default function SpendDeepDive({ data, view }: { data: Rollup; view: "charts" | "table" }) {
+export default function SpendDeepDive({ data, view, periodLabel }: { data: Rollup; view: "charts" | "table"; periodLabel: string }) {
   const all: Row[] = useMemo(
     () => data.sections.flatMap((s) => s.items.map((it) => annualize(it, s.name, s.kind))),
     [data],
@@ -207,7 +208,7 @@ export default function SpendDeepDive({ data, view }: { data: Rollup; view: "cha
       {rows.length === 0 ? (
         <div className={`${panelCls} p-10 text-center text-sm text-dim`}>No sub-items match these filters.</div>
       ) : view === "table" ? (
-        <SubItemTable rows={sorted} totals={t} scope={scopeLabel} sort={sort} onSort={setSort} />
+        <SubItemTable rows={sorted} totals={t} scope={scopeLabel} period={periodLabel} statusFilter={status} sort={sort} onSort={setSort} />
       ) : (
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className={`${panelCls} p-5`}>
@@ -240,7 +241,7 @@ type Totals = Pick<RollupItem, "revised" | "spent" | "set_aside" | "overspent" |
 
 const STATUS_ICON: Record<Status, typeof AlertTriangle> = { over: AlertCircle, pace: AlertTriangle, ok: CheckCircle2 };
 
-function SubItemTable({ rows, totals, scope, sort, onSort }: { rows: Row[]; totals: Totals; scope: string; sort: SortKey; onSort: (s: SortKey) => void }) {
+function SubItemTable({ rows, totals, scope, period, statusFilter, sort, onSort }: { rows: Row[]; totals: Totals; scope: string; period: string; statusFilter: StatusFilter; sort: SortKey; onSort: (s: SortKey) => void }) {
   const neg = (v: number) => (v < 0 ? "text-neg" : "");
   const cols: { key: keyof Totals; label: string; cls: (v: number) => string; fmt?: (v: number) => string }[] = [
     { key: "revised", label: "Revised", cls: () => "" },
@@ -250,16 +251,34 @@ function SubItemTable({ rows, totals, scope, sort, onSort }: { rows: Row[]; tota
     { key: "available", label: "Available", cls: neg },
     { key: "remaining", label: "Remaining", cls: neg },
   ];
+  // Export exactly what's on screen: current period, filters and sort order; raw numbers.
+  const [busy, setBusy] = useState(false);
+  const statusPart = statusFilter === "all" ? [] : [STATUS_META[statusFilter].label];
+  const fileName = `spend-deep-dive_${slug(period, scope, ...statusPart)}`;
+  const table = (): ExportTable => ({
+    header: ["Item", "Category", "Status", ...cols.map((c) => c.label)],
+    rows: rows.map((r) => [r.name, r.section, STATUS_META[r.status].label, ...cols.map((c) => r[c.key])]),
+    footer: ["Total", "", "", ...cols.map((c) => totals[c.key])],
+    moneyCols: cols.map((_, i) => i + 3),
+  });
+  const xlsx = async () => {
+    setBusy(true);
+    try { await exportXlsx(table(), fileName, period); } finally { setBusy(false); }
+  };
+  const btnCls = "flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-ink transition hover:bg-surface2 disabled:opacity-50";
   return (
     <div className={`${panelCls} p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-[17px] font-bold tracking-tight">{scope} · {rows.length} sub-items</h3>
-          <div className="mt-0.5 text-[12.5px] text-dim">Same slice as the charts, one row per sub-item.</div>
+          <div className="mt-0.5 text-[12.5px] text-dim">{period} · same slice as the charts, one row per sub-item.</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[12px] text-dim">Sort by</span>
           {SORTS.map((s) => <Chip key={s.key} on={sort === s.key} onClick={() => onSort(s.key)}>{s.label}</Chip>)}
+          <span className="mx-1 h-5 w-px bg-line" />
+          <button onClick={() => exportCsv(table(), fileName)} className={btnCls}><Download size={14} />CSV</button>
+          <button onClick={xlsx} disabled={busy} className={btnCls}><Download size={14} />{busy ? "Exporting…" : "Excel"}</button>
         </div>
       </div>
       <div className="mt-4 overflow-x-auto">

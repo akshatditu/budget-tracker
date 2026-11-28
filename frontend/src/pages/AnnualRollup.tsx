@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useApp } from "../lib/AppContext";
 import { useRollup } from "../api/hooks";
-import { moneyCompact, sectionColor } from "../lib/format";
+import { MONTH_NAMES, moneyCompact, sectionColor } from "../lib/format";
 import { StatusChip } from "../components/ui";
 import SpendDeepDive from "../components/SpendDeepDive";
 import type { Rollup } from "../types/api";
@@ -80,36 +81,65 @@ function MobileRollup({ data }: { data: Rollup }) {
   );
 }
 
+type Period = "annual" | "monthly";
+
+const segBtn = (on: boolean) =>
+  `rounded-[var(--radiusXs)] px-4 py-1.5 text-[13.5px] font-semibold capitalize ${on ? "bg-surface text-ink shadow-sm" : "text-dim hover:text-ink"}`;
+
+/** Compact ‹ Month › stepper over the global month (shared with the Month view). */
+function MonthPicker({ month, onChange }: { month: number; onChange: (m: number) => void }) {
+  const stepCls = "grid h-8 w-8 place-items-center rounded-[var(--radiusXs)] text-dim hover:bg-surface hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="inline-flex items-center gap-0.5 rounded-[var(--radiusSm)] bg-surface2 p-1">
+      <button onClick={() => onChange(month - 1)} disabled={month <= 1} aria-label="Previous month" className={stepCls}><ChevronLeft size={16} /></button>
+      <select
+        value={month}
+        onChange={(e) => onChange(Number(e.target.value))}
+        aria-label="Month"
+        className="cursor-pointer rounded-[var(--radiusXs)] bg-surface px-2.5 py-1.5 text-[13.5px] font-semibold text-ink shadow-sm outline-none"
+      >
+        {MONTH_NAMES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+      </select>
+      <button onClick={() => onChange(month + 1)} disabled={month >= 12} aria-label="Next month" className={stepCls}><ChevronRight size={16} /></button>
+    </div>
+  );
+}
+
 export default function AnnualRollup() {
-  const { year } = useApp();
-  const { data, isLoading } = useRollup(year);
+  const { year, month, setMonth } = useApp();
+  const [period, setPeriod] = useState<Period>("annual");
+  const { data, isLoading } = useRollup(year, period === "monthly" ? month : undefined);
   const [view, setView] = useState<"charts" | "table">("charts");
   if (isLoading || !data) return <p className="text-sm text-muted">Loading…</p>;
+
+  const periodLabel = period === "monthly" ? `${MONTH_NAMES[month - 1]} ${year}` : String(year);
 
   return (
     <div className="space-y-6">
       <div className="hidden items-end justify-between gap-4 lg:flex">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-[.08em] text-dim">{year} · Analytics</div>
+          <div className="text-[11px] font-bold uppercase tracking-[.08em] text-dim">{periodLabel} · Analytics</div>
           <h1 className="mt-1 text-[26px] font-extrabold tracking-tight">Spend deep dive</h1>
-          <p className="mt-1 text-[13px] text-dim">Revised budget vs spent, set aside and overspent, by category and sub-item for {year}.</p>
+          <p className="mt-1 text-[13px] text-dim">Revised budget vs spent, set aside and overspent, by category and sub-item for {periodLabel}.</p>
         </div>
-        <div className="inline-flex shrink-0 rounded-[var(--radiusSm)] bg-surface2 p-1">
-          {(["charts", "table"] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={`rounded-[var(--radiusXs)] px-4 py-1.5 text-[13.5px] font-semibold capitalize ${view === v ? "bg-surface text-ink shadow-sm" : "text-dim hover:text-ink"}`}
-            >
-              {v}
-            </button>
-          ))}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="inline-flex rounded-[var(--radiusSm)] bg-surface2 p-1">
+            {(["annual", "monthly"] as const).map((p) => (
+              <button key={p} onClick={() => setPeriod(p)} className={segBtn(period === p)}>{p}</button>
+            ))}
+          </div>
+          {period === "monthly" && <MonthPicker month={month} onChange={setMonth} />}
+          <div className="inline-flex rounded-[var(--radiusSm)] bg-surface2 p-1">
+            {(["charts", "table"] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={segBtn(view === v)}>{v}</button>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="lg:hidden"><MobileRollup data={data} /></div>
 
-      <div className="hidden lg:block"><SpendDeepDive data={data} view={view} /></div>
+      <div className="hidden lg:block"><SpendDeepDive data={data} view={view} periodLabel={periodLabel} /></div>
     </div>
   );
 }
