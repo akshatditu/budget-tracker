@@ -146,7 +146,7 @@ function AddSubSheet({ year, category, onClose }: { year: number; category: Cate
 export default function BudgetSetup() {
   const { year } = useApp();
   const { data: categories = [] } = useCategories();
-  const { data: subs = [] } = useSubcategories();
+  const { data: subs = [] } = useSubcategories(false, year);
   const { data: budget = [] } = useAnnualBudget(year);
   const { setAnnual, setAnnualRevised } = useBudgetMutations(year);
   const { createCategory, createSubcategory, deleteSubcategory, updateSubcategory } = useCatalogMutations(year);

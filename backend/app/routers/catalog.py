@@ -59,12 +59,14 @@ def delete_category(category_id: int, db: Session = Depends(get_db), user: User 
 @router.get("/subcategories", response_model=list[SubcategoryOut])
 def list_subcategories(
     include_archived: bool = False,
+    year: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    """Active sub-items; with ``year``, those visible in that year (incl. ones archived later)."""
     stmt = select(Subcategory).where(Subcategory.user_id == user.id)
     if not include_archived:
-        stmt = stmt.where(Subcategory.archived.is_(False))
+        stmt = stmt.where(Subcategory.visible_in(year) if year is not None else Subcategory.archived.is_(False))
     return db.scalars(stmt.order_by(Subcategory.sort_order, Subcategory.id)).all()
 
 
@@ -87,16 +89,25 @@ def update_subcategory(subcategory_id: int, payload: SubcategoryUpdate, db: Sess
         raise HTTPException(404, "Subcategory not found")
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(sub, k, v)
+    if payload.archived is False:
+        sub.archived_from_year = None
     db.commit()
     db.refresh(sub)
     return sub
 
 
 @router.delete("/subcategories/{subcategory_id}", status_code=204)
-def delete_subcategory(subcategory_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Archive instead of hard-delete to preserve historical transactions."""
+def delete_subcategory(
+    subcategory_id: int,
+    year: int | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Archive instead of hard-delete to preserve historical transactions. With ``year`` the
+    item is hidden from that year onward only; earlier years keep it."""
     sub = db.get(Subcategory, subcategory_id)
     if sub is None or sub.user_id != user.id:
         raise HTTPException(404, "Subcategory not found")
     sub.archived = True
+    sub.archived_from_year = year
     db.commit()

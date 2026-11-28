@@ -53,7 +53,7 @@ def build_budget(
     rows = db.execute(
         select(Subcategory, Category)
         .join(Category, Subcategory.category_id == Category.id)
-        .where(Subcategory.user_id == user.id, Subcategory.archived.is_(False))
+        .where(Subcategory.user_id == user.id, Subcategory.visible_in(by.year))
     ).all()
     sub_by_name = {sub.name.lower(): sub for sub, _ in rows}
 

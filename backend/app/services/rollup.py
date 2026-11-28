@@ -94,15 +94,15 @@ def _budget_by_subcat_month(
     return {(r.subcategory_id, r.month): (f(r.initial_amount), f(r.revised_amount)) for r in rows}
 
 
-def _active_structure(db: Session, user_id: int):
-    """Returns ordered categories and their non-archived subcategories."""
+def _active_structure(db: Session, user_id: int, year: int):
+    """Returns ordered categories and the subcategories visible in ``year``."""
     categories = db.scalars(
         select(Category).where(Category.user_id == user_id).order_by(Category.sort_order, Category.id)
     ).all()
     subs_by_cat: dict[int, list[Subcategory]] = {}
     subs = db.scalars(
         select(Subcategory)
-        .where(Subcategory.user_id == user_id, Subcategory.archived.is_(False))
+        .where(Subcategory.user_id == user_id, Subcategory.visible_in(year))
         .order_by(Subcategory.sort_order, Subcategory.id)
     ).all()
     for s in subs:
@@ -126,7 +126,7 @@ def income_by_month(db: Session, year_id: int) -> dict[int, float]:
 # --------------------------------------------------------------------------- #
 def month_view(db: Session, by: BudgetYear, user, month: int) -> dict:
     """Full payload for one month: sections -> sub-items + summary."""
-    categories, subs_by_cat = _active_structure(db, user.id)
+    categories, subs_by_cat = _active_structure(db, user.id, by.year)
     spent = _spent_by_subcat_month(db, by.id)
     budgets = _budget_by_subcat_month(db, by.id)
     incomes = income_by_month(db, by.id)
@@ -279,13 +279,13 @@ def _rank_top_subcats(spent, categories, subs_by_cat, year_elapsed, limit=5) -> 
 
 
 def top_spending_subcats(db: Session, by: BudgetYear, user, limit=5) -> list[dict]:
-    categories, subs_by_cat = _active_structure(db, user.id)
+    categories, subs_by_cat = _active_structure(db, user.id, by.year)
     spent = _spent_by_subcat_month(db, by.id)
     return _rank_top_subcats(spent, categories, subs_by_cat, elapsed_months(by.year), limit)
 
 
 def annual_rollup(db: Session, by: BudgetYear, user) -> dict:
-    categories, subs_by_cat = _active_structure(db, user.id)
+    categories, subs_by_cat = _active_structure(db, user.id, by.year)
     spent = _spent_by_subcat_month(db, by.id)
     budgets = _budget_by_subcat_month(db, by.id)
     incomes = income_by_month(db, by.id)
