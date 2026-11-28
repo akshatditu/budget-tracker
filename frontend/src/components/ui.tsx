@@ -228,6 +228,49 @@ export function EditableNumber({ value, onCommit, className = "", align = "right
   );
 }
 
+/** Inline-editable text cell (e.g. an item name). Commits trimmed, non-empty changes on blur / Enter. */
+export function EditableText({ value, onCommit, className = "" }: { value: string; onCommit: (value: string) => void; className?: string }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const ref = useRef<HTMLInputElement>(null);
+
+  useEffect(() => setDraft(value), [value]);
+  useEffect(() => { if (editing) ref.current?.select(); }, [editing]);
+
+  const commit = () => {
+    setEditing(false);
+    const v = draft.trim();
+    if (v && v !== value) onCommit(v);
+    else setDraft(value);
+  };
+
+  if (!editing) {
+    return (
+      <button
+        onClick={() => setEditing(true)}
+        className={`w-full rounded px-2 py-1 text-left transition hover:bg-accentsoft ${className}`}
+        title="Click to rename"
+      >
+        {value}
+      </button>
+    );
+  }
+  return (
+    <input
+      ref={ref}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") { setEditing(false); setDraft(value); }
+      }}
+      className={`w-full rounded-[var(--radiusXs)] border px-2 py-1 text-left outline-none ${className}`}
+      style={{ borderColor: "var(--accent)", background: "var(--bg)", color: "var(--text)" }}
+    />
+  );
+}
+
 export function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <label className="block">
