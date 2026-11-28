@@ -1,5 +1,5 @@
 """Composite read endpoints (month view, rollup, dashboard) + user/settings."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -83,9 +83,14 @@ def patch_monthly_setting(
 
 # ---- annual rollup ----
 @router.get("/years/{year}/rollup")
-def annual_rollup(year: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def annual_rollup(
+    year: int,
+    month: int | None = Query(None, ge=1, le=12),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     by = get_year_or_404(year, db, user)
-    data = rollup.annual_rollup(db, by, user)
+    data = rollup.annual_rollup(db, by, user, month)
     data["carry_forward"] = carry_forward_chain(db, by)
     return data
 

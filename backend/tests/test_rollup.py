@@ -54,6 +54,23 @@ def test_subcat_annual_overspend_no_negative_set_aside():
     assert a["remaining"] == 5000.0 - 9000.0  # revised - current, can go negative
 
 
+def test_subcat_single_month_window():
+    """months=[m] scopes the rollup to one month; future months set nothing aside."""
+    sub_id = 3
+    budgets = {(sub_id, m): (10000.0, 10000.0) for m in range(1, 13)}
+    spent = {(sub_id, 2): 7000.0, (sub_id, 3): 13000.0, (sub_id, 9): 2000.0}
+
+    feb = _subcat_annual(spent, budgets, sub_id, year_elapsed=6, months=[2])
+    assert (feb["revised"], feb["spent"], feb["set_aside"], feb["overspent"]) == (10000.0, 7000.0, 3000.0, 0.0)
+    assert feb["remaining"] == 0.0            # elapsed month: unspent budget is all set aside
+
+    mar = _subcat_annual(spent, budgets, sub_id, year_elapsed=6, months=[3])
+    assert (mar["set_aside"], mar["overspent"], mar["available"]) == (0.0, 3000.0, -3000.0)
+
+    sep = _subcat_annual(spent, budgets, sub_id, year_elapsed=6, months=[9])
+    assert (sep["set_aside"], sep["overspent"], sep["remaining"]) == (0.0, 0.0, 8000.0)
+
+
 def _structure():
     """Two spending sections + one investment section, with sub-items."""
     cats = [

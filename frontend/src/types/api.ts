@@ -389,6 +389,8 @@ export interface PlanVsActualRow {
 
 export interface Rollup {
   year: number;
+  /** Set when the rollup was scoped to one month (sections/items/totals cover only it). */
+  month: number | null;
   month_names: string[];
   sections: RollupSection[];
   spend_grid: Record<string, number[]>;
