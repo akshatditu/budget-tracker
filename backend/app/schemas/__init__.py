@@ -138,6 +138,7 @@ class SubcategoryOut(ORMModel):
     name: str
     sort_order: int
     archived: bool
+    archived_from_year: Optional[int] = None
     rollover: bool = True
 
 

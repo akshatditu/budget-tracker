@@ -126,6 +126,8 @@ export interface Subcategory {
   name: string;
   sort_order: number;
   archived: boolean;
+  /** Archived items stay visible in years before this one (null = hidden everywhere). */
+  archived_from_year?: number | null;
   /** Opt-in envelope rollover: unspent budget carries into next month. */
   rollover: boolean;
 }

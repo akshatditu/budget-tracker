@@ -102,10 +102,11 @@ export const useCreateYear = () => {
 // ---- catalog ----
 export const useCategories = () =>
   useQuery({ queryKey: ["categories"], queryFn: () => get<Category[]>("/categories") });
-export const useSubcategories = (includeArchived = false) =>
+/** Pass `year` to get the sub-items visible in that year (incl. ones archived from a later year). */
+export const useSubcategories = (includeArchived = false, year?: number) =>
   useQuery({
-    queryKey: ["subcategories", includeArchived],
-    queryFn: () => get<Subcategory[]>("/subcategories", { include_archived: includeArchived }),
+    queryKey: ["subcategories", includeArchived, year],
+    queryFn: () => get<Subcategory[]>("/subcategories", { include_archived: includeArchived, year }),
   });
 
 const invalidateAll = (qc: QueryClient, year: number) => {
@@ -140,7 +141,8 @@ export const useCatalogMutations = (year: number) => {
       onSuccess: done,
     }),
     deleteSubcategory: useMutation({
-      mutationFn: (id: number) => api.delete<void>(`/subcategories/${id}`),
+      // Archive from the selected year onward; earlier years keep the item and its history.
+      mutationFn: (id: number) => api.delete<void>(`/subcategories/${id}`, { params: { year } }),
       onSuccess: done,
     }),
   };

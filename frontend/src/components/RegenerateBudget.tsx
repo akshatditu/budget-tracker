@@ -14,7 +14,7 @@ export default function RegenerateBudget({ className = "", banner = false }: { c
   const { year } = useApp();
   const [open, setOpen] = useState(false);
   const { data: categories = [] } = useCategories();
-  const { data: subs = [] } = useSubcategories();
+  const { data: subs = [] } = useSubcategories(false, year);
   const { data: budget = [] } = useAnnualBudget(year);
   const { data: incomes = [] } = useIncomes(year, new Date().getMonth() + 1);
   const { data: savedProfile } = useProfile();

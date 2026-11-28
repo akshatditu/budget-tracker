@@ -13,7 +13,7 @@ import { DateField, Sheet } from "./ui";
 export default function AddExpenseSheet({ open, onClose, submitLabel }: { open: boolean; onClose: () => void; submitLabel?: string }) {
   const { year, month } = useApp();
   const { data: categories = [] } = useCategories();
-  const { data: subs = [] } = useSubcategories();
+  const { data: subs = [] } = useSubcategories(false, year);
   const { create } = useTransactionMutations(year);
 
   const [catId, setCatId] = useState<number | null>(null);
@@ -22,7 +22,7 @@ export default function AddExpenseSheet({ open, onClose, submitLabel }: { open: 
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
 
-  const items = useMemo(() => subs.filter((s) => s.category_id === catId && !s.archived), [subs, catId]);
+  const items = useMemo(() => subs.filter((s) => s.category_id === catId), [subs, catId]);
 
   const reset = () => { setCatId(null); setSubId(null); setTxnDate(defaultTxnDate(year, month)); setAmount(""); setNote(""); };
   const close = () => { reset(); onClose(); };

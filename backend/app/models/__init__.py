@@ -17,6 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    or_,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -115,11 +116,19 @@ class Subcategory(Base):
     name: Mapped[str] = mapped_column(String(120))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Archiving is "from this year onward": earlier years keep showing the item with its
+    # budget and transactions. NULL on an archived row means hidden in every year.
+    archived_from_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Envelope rollover: unspent budget carries into this sub's next month (and
     # overspend borrows forward). On by default; turn off per-sub for flat items.
     rollover: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
     category: Mapped[Category] = relationship(back_populates="subcategories")
+
+    @classmethod
+    def visible_in(cls, year: int):
+        """SQL filter for sub-items shown in ``year``: active, or archived from a later year."""
+        return or_(cls.archived.is_(False), cls.archived_from_year > year)
 
 
 class AnnualBudget(Base):

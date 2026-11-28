@@ -85,7 +85,7 @@ def get_annual_budget(year: int, db: Session = Depends(get_db), user: User = Dep
             ytd_revised_sum[mb.subcategory_id] = ytd_revised_sum.get(mb.subcategory_id, 0.0) + f(mb.revised_amount)
 
     subs = db.scalars(
-        select(Subcategory).where(Subcategory.user_id == user.id, Subcategory.archived.is_(False))
+        select(Subcategory).where(Subcategory.user_id == user.id, Subcategory.visible_in(year))
     ).all()
     return [
         {
