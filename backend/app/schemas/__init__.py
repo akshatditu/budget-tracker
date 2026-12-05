@@ -55,43 +55,8 @@ class OnboardingPayload(BaseModel):
     employment_type: Optional[str] = None  # "salaried" | "business"
     monthly_income: Optional[float] = None
     fixed_bills: list[FixedBill] = []
-    # Optional lifestyle profile; when present it is upserted server-side and
-    # reused by later Build/Revise runs without re-asking.
+    # Optional lifestyle profile; when present it is upserted server-side.
     profile: Optional[LifestyleProfileIn] = None
-
-
-class GenerateBudgetPayload(OnboardingPayload):
-    # How to apply the new amounts to a year that already has numbers:
-    #   "replace" — overwrite Initial + Revised for all 12 months
-    #   "forward" — update Initial; reset Revised only for the current + future months
-    override_mode: str = "forward"
-
-
-# ---- AI budget revision ----
-class RevisionGeneratePayload(BaseModel):
-    # Free-text "what's changed since the last budget" — optional; empty means nothing changed.
-    user_note: Optional[str] = None
-
-
-class RevisionItemOut(BaseModel):
-    subcategory_id: int
-    name: str
-    section: str
-    kind: str
-    current_annual: float
-    revised_annual: float
-    delta: float  # revised_annual - current_annual
-    reason: Optional[str] = None
-
-
-class BudgetRevisionDraftOut(BaseModel):
-    id: int
-    year: int
-    status: str
-    user_note: Optional[str] = None
-    created_at: datetime
-    items: list[RevisionItemOut] = []
-    insights: list[str] = []
 
 
 class UserUpdate(BaseModel):
@@ -414,6 +379,24 @@ class V2EntryOut(BaseModel):
     note: Optional[str]
     unplanned: bool  # no budget for this category in the entry's month
     recurring: bool = False  # auto-posted by a recurring payment
+
+
+class VoiceTextIn(BaseModel):
+    year: int
+    text: str = Field(min_length=1, max_length=500)
+
+
+class VoiceDraft(BaseModel):
+    amount: float
+    category_id: int
+    entry_date: date
+    note: Optional[str] = None
+
+
+class VoiceParseOut(BaseModel):
+    transcript: str
+    drafts: list[VoiceDraft] = []
+    warnings: list[str] = []
 
 
 RecurringKind = Literal["expense", "income"]

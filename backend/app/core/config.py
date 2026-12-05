@@ -28,14 +28,12 @@ class Settings(BaseSettings):
     # WARNING: losing this key makes every stored amount permanently unreadable.
     encryption_key: str = ""
 
-    # --- AI budget generation (onboarding) ---
-    # OpenAI key used to allocate the first-run budget. Blank is fine: onboarding
-    # falls back to a deterministic rule-based split when this is unset or the call fails.
+    # --- Voice expense entry ---
+    # OpenAI key for transcribing and parsing spoken expenses. Blank turns voice entry off.
     openai_api_key: str = ""
-    # Model used for the initial "Build with AI" allocation (cheap, one-shot JSON).
-    openai_model_build: str = "gpt-5.4-nano"
-    # Model used for "Revise with AI" (needs stronger reasoning over spending history).
-    openai_model_revise: str = "gpt-5.4-mini"
+    # Speech-to-text model, and the chat model that turns the transcript into entries.
+    openai_model_transcribe: str = "gpt-transcribe"
+    openai_model_voice: str = "gpt-6-luna"
 
     @property
     def cors_origin_list(self) -> list[str]:

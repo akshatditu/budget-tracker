@@ -26,8 +26,6 @@ spending.** They're excluded from spent totals and never drain the carry-forward
 - **Transaction ledger** — every expense recorded; spent totals are summed, never stored.
 - **Carry-forward** — unspent budget chains month to month as a running pool.
 - **Annual rollup** — twelve months aggregated with elapsed-month-aware set-aside math.
-- **AI budget generation** — first-run allocation and "Revise with AI" over spending history,
-  with a deterministic rule-based fallback when no API key is configured.
 - **Net worth** — asset tracking alongside the budget.
 - **Encryption at rest** — all money values are Fernet-encrypted in the database; the key
   lives only in the server environment.
@@ -111,7 +109,7 @@ backend/app/
   models/     SQLAlchemy models (one file)
   schemas/    Pydantic request/response schemas (one file)
   routers/    one module per resource
-  services/   rollup, carry-forward, envelopes, AI budget generation
+  services/   rollup, carry-forward, envelopes, budget build
 frontend/src/
   api/        axios instance + TanStack Query hooks
   pages/      Dashboard, MonthView, AnnualRollup, NetWorth, …

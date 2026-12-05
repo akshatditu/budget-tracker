@@ -6,8 +6,6 @@ import { kindMeta, renewsSoon } from "../lib/recurring";
 import { money, moneyCompact, pct, sectionColor, MONTH_NAMES, MONTH_SHORT } from "../lib/format";
 import { ProgressBar, StatusChip } from "../components/ui";
 import { CashTrajectoryChart, MonthlyTrendChart, SavingsRateSparkline } from "../components/charts";
-import RegenerateBudget from "../components/RegenerateBudget";
-import ReviseBudget from "../components/ReviseBudget";
 
 const card = "rounded-[var(--radius)] border border-line bg-surface p-[18px] shadow-[var(--shadow)]";
 
@@ -65,9 +63,6 @@ export default function Dashboard() {
           Month view <ArrowRight size={16} />
         </Link>
       </div>
-
-      {/* Once a budget exists, offer to revise it; first-run users still get "Build with AI". */}
-      {plan > 0 ? <ReviseBudget banner /> : <RegenerateBudget banner />}
 
       {/* Hero — safe to spend today (current year only) */}
       {isCurrentYear && (

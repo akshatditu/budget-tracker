@@ -1,7 +1,7 @@
 """Deterministic fallback allocation (no network). Verifies fixed bills are excluded,
 investments get funded, each section is split evenly, amounts are non-negative, and the
 total never exceeds the income remaining after fixed bills."""
-from app.services.budget_ai import rule_based_allocation
+from app.services.budget_build import rule_based_allocation
 
 DISCRETIONARY = [
     {"name": "Grocery", "kind": "spending", "section": "Needs"},
