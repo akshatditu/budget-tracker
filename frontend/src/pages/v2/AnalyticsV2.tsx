@@ -49,7 +49,7 @@ export default function AnalyticsV2() {
 
   const table: ExportTable = {
     header: ["Category", "Type", "Budget", "Spent", "Left"],
-    rows: rows.map((r) => [r.c.name, r.c.is_investment ? "Savings" : r.c.mode, r.budget, r.spent, r.budget - r.spent]),
+    rows: rows.map((r) => [r.c.name, r.c.is_investment ? "Savings" : "Spending", r.budget, r.spent, r.budget - r.spent]),
     footer: ["Total spending", "", kpi.budget, kpi.spent, kpi.budget - kpi.spent],
     moneyCols: [2, 3, 4],
   };

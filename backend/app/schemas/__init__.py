@@ -306,15 +306,11 @@ class UpcomingChargeOut(BaseModel):
 
 
 # ---- v2 (2027+): flat categories ----
-CategoryMode = Literal["monthly", "yearly"]
-
-
 class BudgetCategoryOut(ORMModel):
     id: int
     name: str
     icon: str
     color: str
-    mode: CategoryMode
     is_investment: bool
     sort_order: int
     archived: bool
@@ -324,7 +320,6 @@ class BudgetCategoryCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     icon: str = Field(min_length=1, max_length=40)
     color: str = Field(min_length=1, max_length=20)
-    mode: CategoryMode = "monthly"
     is_investment: bool = False
 
 
@@ -332,7 +327,6 @@ class BudgetCategoryUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=80)
     icon: Optional[str] = Field(default=None, min_length=1, max_length=40)
     color: Optional[str] = Field(default=None, min_length=1, max_length=20)
-    mode: Optional[CategoryMode] = None
     is_investment: Optional[bool] = None
     sort_order: Optional[int] = None
     archived: Optional[bool] = None  # false restores an archived category
@@ -340,6 +334,10 @@ class BudgetCategoryUpdate(BaseModel):
 
 class V2AmountIn(BaseModel):
     amount: Optional[float] = Field(default=None, ge=0)  # null removes it
+
+
+class V2AnnualAdd(BaseModel):
+    category_ids: list[int] = Field(min_length=1)
 
 
 class V2MonthRowIn(BaseModel):
@@ -355,7 +353,7 @@ class V2MonthRow(BaseModel):
     category_id: int
     amount: Optional[float]  # null = not budgeted this month
     spent: float
-    annual: Optional[float]  # Yearly categories with an annual amount
+    annual: Optional[float]  # categories in the annual budget
     pool: Optional[float]  # annual left to allocate (can be negative)
     slider_max: Optional[float]  # largest amount that keeps the pool >= 0 (null = no cap)
     recurring: float  # recurring expenses due in this category this month

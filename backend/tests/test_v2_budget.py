@@ -9,9 +9,10 @@ Y = 2030
 
 
 def _setup(tc, db, user):
+    user.v2_defaults_seeded = True
     db.add(BudgetYear(user_id=user.id, year=Y, version=2))
     db.commit()
-    fuel = tc.post("/api/v2/categories", json={"name": "Fuel", "icon": "fuel", "color": "orange", "mode": "yearly"}).json()
+    fuel = tc.post("/api/v2/categories", json={"name": "Fuel", "icon": "fuel", "color": "orange"}).json()
     rent = tc.post("/api/v2/categories", json={"name": "Rent", "icon": "house", "color": "blue"}).json()
     sip = tc.post("/api/v2/categories", json={"name": "SIP", "icon": "savings", "color": "indigo", "is_investment": True}).json()
     return fuel, rent, sip
@@ -45,10 +46,23 @@ def test_editing_needs_created_month(client):
     assert _row(m, rent["id"])["amount"] is None
 
 
+def test_add_categories_to_annual(client):
+    tc, db, user = client
+    fuel, rent, _ = _setup(tc, db, user)
+    yv = tc.post(f"/api/v2/years/{Y}/annual", json={"category_ids": [fuel["id"], rent["id"], fuel["id"]]}).json()
+    annual = {c["category_id"]: c["annual"] for c in yv["categories"]}
+    assert annual[fuel["id"]] == 0 and annual[rent["id"]] == 0
+    tc.put(f"/api/v2/years/{Y}/categories/{fuel['id']}/annual", json={"amount": 40000})
+    # Adding again keeps the amount; removing takes it out of the annual budget.
+    yv = tc.post(f"/api/v2/years/{Y}/annual", json={"category_ids": [fuel["id"]]}).json()
+    assert next(c for c in yv["categories"] if c["category_id"] == fuel["id"])["annual"] == 40000
+    yv = tc.put(f"/api/v2/years/{Y}/categories/{rent['id']}/annual", json={"amount": None}).json()
+    assert next(c for c in yv["categories"] if c["category_id"] == rent["id"])["annual"] is None
+
+
 def test_yearly_pool_and_slider_cap(client):
     tc, db, user = client
     fuel, rent, _ = _setup(tc, db, user)
-    assert tc.put(f"/api/v2/years/{Y}/categories/{rent['id']}/annual", json={"amount": 1}).status_code == 400
     tc.put(f"/api/v2/years/{Y}/categories/{fuel['id']}/annual", json={"amount": 40000})
     tc.post(f"/api/v2/years/{Y}/months/1", json={"rows": [{"category_id": fuel["id"], "amount": 2000}]})
     by = db.query(BudgetYear).filter_by(year=Y).one()

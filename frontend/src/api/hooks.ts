@@ -461,6 +461,11 @@ export const useV2BudgetMutations = (year: number) => {
         api.put<V2Year>(`/v2/years/${year}/categories/${categoryId}/annual`, { amount }).then((r) => r.data),
       onSuccess: done,
     }),
+    addToAnnual: useMutation({
+      mutationFn: (categoryIds: number[]) =>
+        api.post<V2Year>(`/v2/years/${year}/annual`, { category_ids: categoryIds }).then((r) => r.data),
+      onSuccess: done,
+    }),
     createMonth: useMutation({
       mutationFn: ({ month, rows }: { month: number; rows: { category_id: number; amount: number }[] }) =>
         api.post<V2Month>(`/v2/years/${year}/months/${month}`, { rows }).then((r) => r.data),

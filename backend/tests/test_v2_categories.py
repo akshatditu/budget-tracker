@@ -4,15 +4,31 @@ from datetime import date
 from app.models import BudgetYear, Entry
 from tests.v2_fixtures import client  # noqa: F401
 
-FUEL = {"name": "Fuel", "icon": "fuel", "color": "orange", "mode": "yearly"}
+FUEL = {"name": "Fuel", "icon": "fuel", "color": "orange"}
+
+
+def _no_defaults(user, db):
+    user.v2_defaults_seeded = True
+    db.commit()
+
+
+def test_defaults_seeded_once(client):
+    tc, db, user = client
+    names = [c["name"] for c in tc.get("/api/v2/categories").json()]
+    assert len(names) == 10 and names[0] == "Rent"
+    assert next(c for c in tc.get("/api/v2/categories").json() if c["name"] == "Investments")["is_investment"] is True
+    for c in tc.get("/api/v2/categories").json():
+        tc.delete(f"/api/v2/categories/{c['id']}")
+    assert tc.get("/api/v2/categories").json() == []  # deleted defaults don't come back
 
 
 def test_create_list_update(client):
-    tc, _, _ = client
+    tc, db, user = client
+    _no_defaults(user, db)
     created = tc.post("/api/v2/categories", json=FUEL)
     assert created.status_code == 201
     c = created.json()
-    assert (c["mode"], c["is_investment"], c["archived"]) == ("yearly", False, False)
+    assert (c["is_investment"], c["archived"]) == (False, False)
     tc.post("/api/v2/categories", json={"name": "Rent", "icon": "house", "color": "blue"})
     assert [x["name"] for x in tc.get("/api/v2/categories").json()] == ["Fuel", "Rent"]
 
@@ -21,18 +37,15 @@ def test_create_list_update(client):
 
 
 def test_duplicate_name_rejected_case_insensitive(client):
-    tc, _, _ = client
+    tc, db, user = client
+    _no_defaults(user, db)
     tc.post("/api/v2/categories", json=FUEL)
     assert tc.post("/api/v2/categories", json={**FUEL, "name": " fuel "}).status_code == 409
 
 
-def test_bad_mode_rejected(client):
-    tc, _, _ = client
-    assert tc.post("/api/v2/categories", json={**FUEL, "mode": "weekly"}).status_code == 422
-
-
 def test_unused_category_is_deleted(client):
-    tc, _, _ = client
+    tc, db, user = client
+    _no_defaults(user, db)
     c = tc.post("/api/v2/categories", json=FUEL).json()
     assert tc.delete(f"/api/v2/categories/{c['id']}").status_code == 204
     assert tc.get("/api/v2/categories", params={"include_archived": True}).json() == []
@@ -40,6 +53,7 @@ def test_unused_category_is_deleted(client):
 
 def test_used_category_is_archived_and_restorable(client):
     tc, db, user = client
+    _no_defaults(user, db)
     c = tc.post("/api/v2/categories", json=FUEL).json()
     by = BudgetYear(user_id=user.id, year=2027, version=2)
     db.add(by)
@@ -56,7 +70,8 @@ def test_used_category_is_archived_and_restorable(client):
 
 
 def test_other_users_category_is_404(client):
-    tc, db, _ = client
+    tc, db, user = client
+    _no_defaults(user, db)
     from app.models import BudgetCategory, User
     other = User(email="o@test.local", display_name="O", currency="INR")
     db.add(other)

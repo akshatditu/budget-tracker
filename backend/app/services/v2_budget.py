@@ -55,7 +55,7 @@ def _categories(db: Session, by: BudgetYear, used_ids: set[int]) -> list[BudgetC
 
 
 def _pool(cat: BudgetCategory, annual: dict[int, float], alloc, spent, year: int, today: date | None) -> dict | None:
-    if cat.mode != "yearly" or cat.id not in annual:
+    if cat.id not in annual:
         return None
     return yearly_pool(
         annual[cat.id],
@@ -79,7 +79,7 @@ def month_view(db: Session, by: BudgetYear, month: int, today: date | None = Non
             "category_id": cat.id,
             "amount": alloc.get((cat.id, month)),  # None = not budgeted this month
             "spent": spent.get((cat.id, month), 0.0),
-            "annual": annual.get(cat.id) if cat.mode == "yearly" else None,
+            "annual": annual.get(cat.id),
             "pool": pool["pool"] if pool else None,
             "slider_max": slider_max(month, pool) if pool else None,
         })
@@ -111,7 +111,7 @@ def year_view(db: Session, by: BudgetYear, today: date | None = None) -> dict:
         pool = _pool(cat, annual, alloc, spent, by.year, today)
         categories.append({
             "category_id": cat.id,
-            "annual": annual.get(cat.id) if cat.mode == "yearly" else None,
+            "annual": annual.get(cat.id),
             "allocated": sum(a for (c, _), a in alloc.items() if c == cat.id),
             "spent": sum(s for (c, _), s in spent.items() if c == cat.id),
             "pool": pool["pool"] if pool else None,
