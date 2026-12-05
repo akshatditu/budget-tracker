@@ -2,7 +2,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, TableProperties, SlidersHorizontal,
   Receipt, Wallet, TrendingUp, Settings as SettingsIcon, ChevronLeft, ChevronRight,
-  X, LogOut, Mic, Moon, Sun, Plus, Home, BarChart3, MoreHorizontal, Repeat, Shapes, Banknote, type LucideIcon,
+  X, LogOut, Moon, Sun, Plus, Home, BarChart3, MoreHorizontal, Repeat, Shapes, Banknote, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../lib/AppContext";
@@ -344,16 +344,6 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             <div className="lg:hidden"><YearMonthBar mobile /></div>
-            {isV2 && (
-              <button
-                onClick={() => setVoiceOpen(true)}
-                aria-label="Add spending by voice"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white"
-                style={{ background: "var(--accent)" }}
-              >
-                <Mic size={17} />
-              </button>
-            )}
             <button
               onClick={() => setAddOpen(true)}
               className="hidden items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-bold text-white lg:flex"
@@ -370,7 +360,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <BottomNav onMore={() => setDrawerOpen(true)} onAdd={() => setAddOpen(true)} />
       {!isV2 && <AddExpenseSheet open={addOpen} onClose={() => setAddOpen(false)} />}
-      {isV2 && addOpen && <EntrySheet onClose={() => setAddOpen(false)} />}
+      {isV2 && addOpen && <EntrySheet onClose={() => setAddOpen(false)} onVoice={() => { setAddOpen(false); setVoiceOpen(true); }} />}
       {isV2 && voiceOpen && <VoiceEntry onClose={() => setVoiceOpen(false)} />}
     </div>
   );

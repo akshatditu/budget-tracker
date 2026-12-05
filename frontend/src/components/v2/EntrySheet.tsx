@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, Mic } from "lucide-react";
 import { useV2BudgetMutations, useV2Categories, useV2EntryMutations, useV2Year } from "../../api/hooks";
 import { useApp } from "../../lib/AppContext";
 import { errorDetail } from "../../lib/api";
@@ -25,8 +25,9 @@ export interface VoiceStep {
 
 /** Log (or edit) a v2 entry. Months must be created before logging; a category with no
  *  budget that month is allowed, and the sheet then offers to budget it in one tap.
- *  With `voice`, the form starts prefilled from a spoken draft for the user to confirm. */
-export default function EntrySheet({ entry, voice, onClose }: { entry?: V2Entry; voice?: VoiceStep; onClose: () => void }) {
+ *  With `voice`, the form starts prefilled from a spoken draft for the user to confirm.
+ *  With `onVoice`, a new entry also offers "Speak to log your expenses" below the form. */
+export default function EntrySheet({ entry, voice, onClose, onVoice }: { entry?: V2Entry; voice?: VoiceStep; onClose: () => void; onVoice?: () => void }) {
   const { year, month } = useApp();
   const { data: categories = [] } = useV2Categories();
   const { data: yv } = useV2Year(year);
@@ -136,6 +137,18 @@ export default function EntrySheet({ entry, voice, onClose }: { entry?: V2Entry;
           {entry ? "Save" : "Add"}
         </Button>
       </div>
+      {onVoice && !entry && !voice && (
+        <>
+          <div className="my-4 flex items-center gap-3 text-[11.5px] font-bold uppercase tracking-wide text-faint">
+            <span className="h-px flex-1" style={{ background: "var(--border)" }} />
+            or
+            <span className="h-px flex-1" style={{ background: "var(--border)" }} />
+          </div>
+          <Button variant="outline" className="w-full justify-center !py-3 text-[14px]" onClick={onVoice}>
+            <Mic size={17} style={{ color: "var(--accent)" }} /> Speak to log your expenses
+          </Button>
+        </>
+      )}
       {picking && (
         <CategoryPicker
           title="Pick a category"
