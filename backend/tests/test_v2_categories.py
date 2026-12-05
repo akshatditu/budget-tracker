@@ -15,7 +15,7 @@ def _no_defaults(user, db):
 def test_defaults_seeded_once(client):
     tc, db, user = client
     names = [c["name"] for c in tc.get("/api/v2/categories").json()]
-    assert len(names) == 10 and names[0] == "Rent"
+    assert len(names) == 11 and names[0] == "Rent" and names[-1] == "Others"
     assert next(c for c in tc.get("/api/v2/categories").json() if c["name"] == "Investments")["is_investment"] is True
     for c in tc.get("/api/v2/categories").json():
         tc.delete(f"/api/v2/categories/{c['id']}")

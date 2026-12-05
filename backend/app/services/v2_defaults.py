@@ -1,4 +1,4 @@
-"""The default v2 categories every user starts with. Created once per user (the first
+"""The default v2 categories every user starts with ("Others" is the Add spending default). Created once per user (the first
 time a v2 screen loads); after that the user edits, archives or deletes them freely."""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,6 +16,7 @@ DEFAULT_CATEGORIES = [
     {"name": "Health", "icon": "health", "color": "teal"},
     {"name": "Travel", "icon": "luggage", "color": "sky"},
     {"name": "Investments", "icon": "savings", "color": "indigo", "is_investment": True},
+    {"name": "Others", "icon": "tag", "color": "slate"},
 ]
 
 
