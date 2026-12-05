@@ -140,8 +140,8 @@ function Annual({ yv, year }: { yv: V2Year; year: number }) {
                       )}
                     </p>
                   </div>
-                  <div className="w-[110px] rounded-[var(--radiusXs)] border border-line px-2 py-1" style={{ background: "var(--bg)" }}>
-                    <EditableNumber value={s.annual ?? 0} onCommit={(v) => setAnnual.mutate({ categoryId: c.id, amount: v })} />
+                  <div className="min-w-[110px] max-w-[160px] shrink-0 rounded-[var(--radiusXs)] border border-line px-2 py-1" style={{ background: "var(--bg)" }}>
+                    <EditableNumber className="whitespace-nowrap" value={s.annual ?? 0} onCommit={(v) => setAnnual.mutate({ categoryId: c.id, amount: v })} />
                   </div>
                   <button
                     aria-label={`Remove ${c.name} from the annual budget`}
