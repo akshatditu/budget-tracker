@@ -103,6 +103,7 @@ class UserUpdate(BaseModel):
 class YearOut(ORMModel):
     id: int
     year: int
+    version: int  # 1 = classic sections app, 2 = flat-category v2 (2027+)
 
 
 class YearCreate(BaseModel):
