@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Plus, Repeat, Wallet } from "lucide-react";
 import { useV2Categories, useV2Recurring, useV2RecurringMutations } from "../../api/hooks";
 import { errorDetail } from "../../lib/api";
@@ -6,6 +7,8 @@ import { money } from "../../lib/format";
 import { FREQUENCIES, freq } from "../../lib/recurring";
 import type { Frequency, RecurringKind, V2Recurring } from "../../types/api";
 import { Button, DateField, EmptyState, Input, Select, Sheet } from "../../components/ui";
+import CategoryField from "../../components/v2/CategoryField";
+import CategoryPicker from "../../components/v2/CategoryPicker";
 import CategoryTile from "../../components/v2/CategoryTile";
 import Toggle from "../../components/v2/Toggle";
 
@@ -18,7 +21,12 @@ function RecurringSheet({ item, onClose }: { item: V2Recurring | null; onClose: 
   const [kind, setKind] = useState<RecurringKind>(item?.kind ?? "expense");
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item ? String(item.amount) : "");
-  const [categoryId, setCategoryId] = useState<number | null>(item?.category_id ?? null);
+  const [picked, setPicked] = useState<number | null>(item?.category_id ?? null);
+  const [picking, setPicking] = useState(false);
+  // Payments default to "Others" (else the first category) until one is picked, like Add spending.
+  const fallback = categories.find((c) => c.name.toLowerCase() === "others") ?? categories[0];
+  const categoryId = picked ?? fallback?.id ?? null;
+  const category = categories.find((c) => c.id === categoryId);
   const [frequency, setFrequency] = useState<Frequency>(item?.frequency ?? "monthly");
   const [start, setStart] = useState(item?.start_date ?? today());
   const busy = create.isPending || update.isPending || remove.isPending;
@@ -39,39 +47,50 @@ function RecurringSheet({ item, onClose }: { item: V2Recurring | null; onClose: 
   return (
     <Sheet open onClose={onClose} title={item ? "Edit recurring" : "New recurring"}>
       <div className="mt-3 flex rounded-[var(--radiusSm)] bg-surface2 p-1">{seg("expense", "Payment")}{seg("income", "Income")}</div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Input placeholder={kind === "income" ? "Salary" : "Netflix"} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
-        <Input placeholder="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
+      <div className="mt-2 flex items-baseline justify-center gap-1 py-2">
+        <span className="text-[26px] font-extrabold text-faint">₹</span>
+        <input
+          autoFocus={!item}
+          inputMode="decimal"
+          aria-label="Amount"
+          placeholder="0"
+          className="num w-[60%] bg-transparent text-center text-[40px] font-extrabold outline-none"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
+        />
       </div>
+      <Input placeholder={kind === "income" ? "Name, e.g. Salary" : "Name, e.g. Netflix"} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+      {kind === "expense" && (
+        <div className="mt-3">
+          {category ? <CategoryField category={category} onClick={() => setPicking(true)} /> : (
+            <p className="py-3 text-center text-[12.5px] font-medium text-dim">
+              Add categories first in the <Link className="font-bold underline" to="/dashboard/categories" onClick={onClose}>Categories</Link> tab.
+            </p>
+          )}
+        </div>
+      )}
       {!item && (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2">
           <Select value={frequency} onChange={(e) => setFrequency(e.target.value as Frequency)}>
             {FREQUENCIES.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
           </Select>
           <DateField value={start} onChange={setStart} />
         </div>
       )}
-      {kind === "expense" && (
-        <>
-          <p className="mb-2 mt-4 text-[12px] font-extrabold uppercase tracking-wide text-faint">Counts against</p>
-          <div className="grid grid-cols-4 gap-2">
-            {categories.map((c) => (
-              <button key={c.id} type="button" onClick={() => setCategoryId(c.id)}
-                className="flex flex-col items-center gap-1 rounded-[var(--radiusSm)] border px-1 py-2"
-                style={{ borderColor: categoryId === c.id ? "var(--accent)" : "transparent", background: categoryId === c.id ? "var(--accentSoft)" : undefined }}>
-                <CategoryTile icon={c.icon} color={c.color} size={34} />
-                <span className="line-clamp-1 text-[11px] font-bold">{c.name}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
       {error && <p className="mt-3 text-[12.5px] font-semibold text-neg">{errorDetail(error)}</p>}
       <div className="mt-5 flex items-center gap-2">
         {item && <Button variant="danger" disabled={busy} onClick={() => remove.mutate(item.id, { onSuccess: onClose })}>Delete</Button>}
-        <Button className="ml-auto" variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button disabled={busy || !ready} onClick={save}>{item ? "Save" : "Add"}</Button>
+        <Button className="flex-1 justify-center !py-3 text-[15px]" disabled={busy || !ready} onClick={save}>{item ? "Save" : "Add"}</Button>
       </div>
+      {picking && (
+        <CategoryPicker
+          title="Pick a category"
+          categories={categories}
+          selectedId={categoryId}
+          onPick={(c) => { setPicked(c.id); setPicking(false); }}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </Sheet>
   );
 }

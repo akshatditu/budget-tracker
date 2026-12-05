@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarPlus, ChevronDown } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import { useV2BudgetMutations, useV2Categories, useV2EntryMutations, useV2Year } from "../../api/hooks";
 import { useApp } from "../../lib/AppContext";
 import { errorDetail } from "../../lib/api";
 import { defaultTxnDate, money, MONTH_NAMES } from "../../lib/format";
 import type { V2Entry } from "../../types/api";
 import { Button, DateField, Input, Sheet } from "../ui";
+import CategoryField from "./CategoryField";
 import CategoryPicker from "./CategoryPicker";
 import CategoryTile from "./CategoryTile";
 
@@ -83,20 +84,7 @@ export default function EntrySheet({ entry, onClose }: { entry?: V2Entry; onClos
       </div>
 
       {category ? (
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          className="flex w-full items-center gap-3 rounded-[var(--radiusSm)] border border-line px-3 py-2.5 text-left transition hover:border-[var(--accent)]"
-          style={{ background: "var(--bg)" }}
-        >
-          <CategoryTile icon={category.icon} color={category.color} size={34} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-faint">Category</span>
-            <span className="block truncate text-[14px] font-bold">{category.name}</span>
-          </span>
-          <span className="text-[12px] font-bold text-[var(--accent2)]">Change</span>
-          <ChevronDown size={16} className="text-dim" />
-        </button>
+        <CategoryField category={category} onClick={() => setPicking(true)} />
       ) : (
         <p className="py-3 text-center text-[12.5px] font-medium text-dim">
           Add categories first in the <Link className="font-bold underline" to="/dashboard/categories" onClick={onClose}>Categories</Link> tab.
