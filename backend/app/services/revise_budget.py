@@ -23,7 +23,6 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.models import BudgetRevisionDraft, BudgetYear, MonthlySetting, Transaction, User
 from app.services.carryforward import carry_forward_chain
-from app.services.goals import goal_progress_summaries
 from app.services.profile_context import profile_dict, profile_prompt_block
 from app.services.rollup import _spent_by_subcat_month, annual_rollup, elapsed_months, income_by_month
 
@@ -40,7 +39,6 @@ MONTH_NOTES_MAX = 6
 MONTH_NOTE_MAX_CHARS = 150
 PAST_REVISIONS_MAX = 3
 PAST_NOTE_MAX_CHARS = 200
-GOALS_MAX = 5
 
 SYSTEM_PROMPT = (
     "You are a thoughtful personal-finance advisor revising someone's existing monthly budget. "
@@ -58,9 +56,7 @@ SYSTEM_PROMPT = (
     "4. Move money toward buckets the user consistently overspends and away from ones they rarely "
     "use; surplus can go to savings/investments or wherever the user's note points.\n"
     "5. Investments are retained wealth, not spending — fund them at least as well as today.\n"
-    "6. Savings goals are commitments: when a goal is behind schedule, prefer moving spare money "
-    "toward the buckets that fund it; never cut a bucket so far that an on-track goal goes off track.\n"
-    "7. Ground yourself in the evidence you're given — the income trend (tighten if income is "
+    "6. Ground yourself in the evidence you're given — the income trend (tighten if income is "
     "falling), the last-3-month spend pattern and typical purchase notes, their life profile, and "
     "their past revisions. Do not re-propose the kind of change they previously discarded.\n\n"
     "For every bucket give a one-sentence reason grounded in their numbers (say 'no change' when you "
@@ -223,7 +219,6 @@ def build_context(db, by: BudgetYear, user: User) -> dict:
         "items": items,
         "savings_trend": savings_trend,
         "income_history": income_history,
-        "goals": goal_progress_summaries(db, user, limit=GOALS_MAX),
         "month_notes": month_notes,
         "past_revisions": past_revisions,
         "profile": profile_dict(db, user),
@@ -304,19 +299,6 @@ def generate_revision(
                 for h in context["income_history"]
             )
         )
-    if context.get("goals"):
-        goal_lines = []
-        for g in context["goals"]:
-            bits = f'- "{g["name"]}": target {g["target_amount"]}'
-            if g["target_date"]:
-                bits += f' by {g["target_date"]}'
-            bits += f', saved {g["saved"]}'
-            if g["monthly_required"] is not None:
-                bits += f', needs ~{g["monthly_required"]}/mo'
-            if g["on_track"] is not None:
-                bits += ", on track" if g["on_track"] else ", behind schedule"
-            goal_lines.append(bits)
-        extra_blocks.append("Savings goals:\n" + "\n".join(goal_lines))
     if context.get("month_notes"):
         extra_blocks.append(
             "Their monthly notes: "

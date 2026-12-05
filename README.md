@@ -28,8 +28,7 @@ spending.** They're excluded from spent totals and never drain the carry-forward
 - **Annual rollup** — twelve months aggregated with elapsed-month-aware set-aside math.
 - **AI budget generation** — first-run allocation and "Revise with AI" over spending history,
   with a deterministic rule-based fallback when no API key is configured.
-- **Net worth & goals** — asset tracking and goal progress alongside the budget.
-- **Reconciliation** — compare planned vs. actual and adjust.
+- **Net worth** — asset tracking alongside the budget.
 - **Encryption at rest** — all money values are Fernet-encrypted in the database; the key
   lives only in the server environment.
 - **Onboarding wizard + guided tour**, four themes (calm/bold × light/dark), and a
@@ -115,7 +114,7 @@ backend/app/
   services/   rollup, carry-forward, envelopes, AI budget generation
 frontend/src/
   api/        axios instance + TanStack Query hooks
-  pages/      Dashboard, MonthView, AnnualRollup, NetWorth, Goals, …
+  pages/      Dashboard, MonthView, AnnualRollup, NetWorth, …
   components/ shared UI + landing page
 ```
 
