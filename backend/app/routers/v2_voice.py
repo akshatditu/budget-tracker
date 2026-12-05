@@ -53,7 +53,7 @@ def _parse(text: str, year: int, db: Session, user: User) -> dict:
     names = {c.name: c.id for c in cats}
     fallback = next((c.id for c in cats if c.name.lower() == "others"), cats[0].id)
     today = voice_parse.today_ist()
-    raw = voice_parse.extract_entries(text, list(names), today)
+    raw = voice_parse.extract_entries(text, list(names), today, year)
     if raw is None:
         return {"transcript": text, "drafts": [], "warnings": ["Couldn't read that. Fill it in below."]}
     drafts, warnings = voice_parse.build_drafts(raw, names, fallback, today, year)

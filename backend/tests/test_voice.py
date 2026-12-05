@@ -38,13 +38,13 @@ def test_build_drafts_maps_and_checks():
         {"amount": 300, "category": "groceries", "date": f"{Y}-06-09", "note": "sabzi"},
         {"amount": 450.555, "category": "Nope", "date": "garbage", "note": ""},
         {"amount": 0, "category": "Fuel", "date": f"{Y}-06-09", "note": ""},  # dropped
-        {"amount": 100, "category": "Fuel", "date": f"{Y}-07-01", "note": ""},  # future -> today
+        {"amount": 100, "category": "Fuel", "date": f"{Y}-07-01", "note": ""},  # after today: kept
     ]
     drafts, warnings = voice_parse.build_drafts(raw, CATS, 3, today, Y)
     assert drafts == [
         {"amount": 300, "category_id": 1, "entry_date": date(Y, 6, 9), "note": "sabzi"},
         {"amount": 450.56, "category_id": 3, "entry_date": today, "note": None},
-        {"amount": 100, "category_id": 2, "entry_date": today, "note": None},
+        {"amount": 100, "category_id": 2, "entry_date": date(Y, 7, 1), "note": None},
     ]
     assert warnings == []
 
@@ -56,6 +56,20 @@ def test_build_drafts_caps_and_clamps_year():
     assert len(drafts) == voice_parse.MAX_ENTRIES
     assert drafts[0]["entry_date"] == date(Y, 1, 1)
     assert len(warnings) == 1 and f"outside {Y}" in warnings[0]
+
+
+def test_spoken_future_date_in_budget_year_is_kept():
+    # Bug: "7th January 2027" said in Dec 2026 was moved to 1 Jan with a warning.
+    drafts, warnings = voice_parse.build_drafts(
+        [{"amount": 700, "category": "Others", "date": f"{Y}-01-07", "note": ""}], CATS, 3, date(Y - 1, 12, 5), Y
+    )
+    assert drafts[0]["entry_date"] == date(Y, 1, 7) and warnings == []
+
+
+def test_prompt_states_budget_year_and_explicit_date_rule():
+    prompt = voice_parse.user_prompt("700 on 7th January", ["Others"], date(Y - 1, 12, 5), Y)
+    assert prompt.startswith(f"Budget year: {Y}")
+    assert "use exactly that date, even if it is after today" in voice_parse.SYSTEM_PROMPT
 
 
 def test_build_drafts_selected_year_ahead_of_today():
@@ -81,7 +95,7 @@ def voice(client, monkeypatch):  # noqa: F811
 def test_parse_text_returns_drafts(voice, monkeypatch):
     seen = {}
 
-    def fake_extract(text, names, today):
+    def fake_extract(text, names, today, year):
         seen["names"] = names
         return [{"amount": 300, "category": "Others", "date": f"{Y}-06-09", "note": "misc"}]
 
