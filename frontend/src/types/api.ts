@@ -629,6 +629,20 @@ export interface V2EntryUpdate extends Partial<V2EntryCreate> {
   id: number;
 }
 
+/** One spoken expense, prefilled into the Add spending sheet. Never saved by the parse call. */
+export interface VoiceDraft {
+  amount: number;
+  category_id: number;
+  entry_date: string;
+  note: string | null;
+}
+
+export interface VoiceParseResult {
+  transcript: string;
+  drafts: VoiceDraft[];
+  warnings: string[];
+}
+
 export type RecurringKind = "expense" | "income";
 
 export interface V2Recurring {

@@ -5,30 +5,44 @@ import { useV2BudgetMutations, useV2Categories, useV2EntryMutations, useV2Year }
 import { useApp } from "../../lib/AppContext";
 import { errorDetail } from "../../lib/api";
 import { defaultTxnDate, money, MONTH_NAMES } from "../../lib/format";
-import type { V2Entry } from "../../types/api";
+import type { V2Entry, VoiceDraft } from "../../types/api";
 import { Button, DateField, Input, Sheet } from "../ui";
 import CategoryField from "./CategoryField";
 import CategoryPicker from "./CategoryPicker";
 import CategoryTile from "./CategoryTile";
 
+/** What voice entry adds to the sheet: the prefill, which of N drafts this is, and what was heard. */
+export interface VoiceStep {
+  draft: VoiceDraft;
+  index: number;
+  total: number;
+  transcript: string;
+  warnings: string[];
+  onSkip: () => void;
+  /** Close the sheet and drop the remaining drafts. */
+  onCancel: () => void;
+}
+
 /** Log (or edit) a v2 entry. Months must be created before logging; a category with no
- *  budget that month is allowed, and the sheet then offers to budget it in one tap. */
-export default function EntrySheet({ entry, onClose }: { entry?: V2Entry; onClose: () => void }) {
+ *  budget that month is allowed, and the sheet then offers to budget it in one tap.
+ *  With `voice`, the form starts prefilled from a spoken draft for the user to confirm. */
+export default function EntrySheet({ entry, voice, onClose }: { entry?: V2Entry; voice?: VoiceStep; onClose: () => void }) {
   const { year, month } = useApp();
   const { data: categories = [] } = useV2Categories();
   const { data: yv } = useV2Year(year);
   const { create, update, remove } = useV2EntryMutations(year);
   const { setMonthAmount } = useV2BudgetMutations(year);
 
-  const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
-  const [picked, setPicked] = useState<number | null>(entry?.category_id ?? null);
+  const prefill = entry ?? voice?.draft;
+  const [amount, setAmount] = useState(prefill ? String(prefill.amount) : "");
+  const [picked, setPicked] = useState<number | null>(prefill?.category_id ?? null);
   const [picking, setPicking] = useState(false);
   // New spending defaults to "Others" (else the first category) until one is picked.
   const fallback = categories.find((c) => c.name.toLowerCase() === "others") ?? categories[0];
   const categoryId = picked ?? fallback?.id ?? null;
   const category = categories.find((c) => c.id === categoryId);
-  const [date, setDate] = useState(entry?.entry_date ?? defaultTxnDate(year, month));
-  const [note, setNote] = useState(entry?.note ?? "");
+  const [date, setDate] = useState(prefill?.entry_date ?? defaultTxnDate(year, month));
+  const [note, setNote] = useState(prefill?.note ?? "");
   const [unplanned, setUnplanned] = useState<{ categoryId: number; month: number; amount: number } | null>(null);
 
   const m = Number(date.slice(5, 7));
@@ -69,11 +83,19 @@ export default function EntrySheet({ entry, onClose }: { entry?: V2Entry; onClos
   }
 
   return (
-    <Sheet open onClose={onClose} title={entry ? "Edit spending" : "Add spending"}>
+    <Sheet open onClose={voice?.onCancel ?? onClose} title={entry ? "Edit spending" : voice && voice.total > 1 ? `Add spending · ${voice.index + 1} of ${voice.total}` : "Add spending"}>
+      {voice && (
+        <div className="mt-1 space-y-1">
+          <p className="text-[12.5px] font-medium italic text-dim">“{voice.transcript}”</p>
+          {voice.warnings.map((w) => (
+            <p key={w} className="text-[12px] font-semibold text-neg">{w}</p>
+          ))}
+        </div>
+      )}
       <div className="mt-2 flex items-baseline justify-center gap-1 py-2">
         <span className="text-[26px] font-extrabold text-faint">₹</span>
         <input
-          autoFocus={!entry}
+          autoFocus={!prefill}
           inputMode="decimal"
           aria-label="Amount"
           placeholder="0"
@@ -109,6 +131,7 @@ export default function EntrySheet({ entry, onClose }: { entry?: V2Entry; onClos
       {error && <p className="mt-3 text-[12.5px] font-semibold text-neg">{errorDetail(error)}</p>}
       <div className="mt-5 flex items-center gap-2">
         {entry && <Button variant="danger" disabled={busy} onClick={() => remove.mutate(entry.id, { onSuccess: onClose })}>Delete</Button>}
+        {voice && <Button variant="ghost" disabled={busy} onClick={voice.onSkip}>Skip</Button>}
         <Button className="flex-1 justify-center !py-3 text-[15px]" disabled={busy || !monthOpen || !categoryId || !Number(amount)} onClick={save}>
           {entry ? "Save" : "Add"}
         </Button>

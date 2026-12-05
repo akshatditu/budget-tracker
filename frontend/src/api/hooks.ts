@@ -51,6 +51,7 @@ import type {
   UpcomingCharge,
   User,
   UserUpdate,
+  VoiceParseResult,
   Year,
   YearCreate,
 } from "../types/api";
@@ -430,6 +431,21 @@ export const useV2Entries = (year: number, month?: number) =>
     queryKey: ["v2-entries", year, month ?? "all"],
     queryFn: () => get<V2Entry[]>(`/v2/years/${year}/entries`, month ? { month } : undefined),
   });
+
+// ---- v2 voice entry (returns drafts only; saving goes through useV2EntryMutations) ----
+export const useVoiceParse = (year: number) => ({
+  audio: useMutation({
+    mutationFn: ({ blob, filename }: { blob: Blob; filename: string }) => {
+      const form = new FormData();
+      form.append("year", String(year));
+      form.append("audio", blob, filename);
+      return api.post<VoiceParseResult>("/v2/voice/parse", form).then((r) => r.data);
+    },
+  }),
+  text: useMutation({
+    mutationFn: (text: string) => api.post<VoiceParseResult>("/v2/voice/parse-text", { year, text }).then((r) => r.data),
+  }),
+});
 
 export const useV2EntryMutations = (year: number) => {
   const qc = useQueryClient();

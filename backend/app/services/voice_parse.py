@@ -163,7 +163,9 @@ def build_drafts(
         d = min(d, today)  # spending is never in the future
         if d.year != year:
             clamped = _clamp_to_year(d, year)
-            warnings.append(f"{d:%d %b %Y} is outside {year}, so the date is set to {clamped:%d %b}. Change it if needed.")
+            msg = f"{d:%d %b %Y} is outside {year}, so the date is set to {clamped:%d %b}. Change it if needed."
+            if msg not in warnings:
+                warnings.append(msg)
             d = clamped
         note = (str(item.get("note") or "").strip() or None)
         drafts.append({"amount": amount, "category_id": category_id, "entry_date": d, "note": note and note[:255]})

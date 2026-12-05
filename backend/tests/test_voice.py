@@ -55,7 +55,7 @@ def test_build_drafts_caps_and_clamps_year():
     drafts, warnings = voice_parse.build_drafts(raw, CATS, 3, today, Y)
     assert len(drafts) == voice_parse.MAX_ENTRIES
     assert drafts[0]["entry_date"] == date(Y, 1, 1)
-    assert f"outside {Y}" in warnings[0]
+    assert len(warnings) == 1 and f"outside {Y}" in warnings[0]
 
 
 def test_build_drafts_selected_year_ahead_of_today():
