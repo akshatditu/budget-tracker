@@ -9,6 +9,7 @@ import type { BudgetCategory, V2MonthRow } from "../../types/api";
 import { Button, Select } from "../../components/ui";
 import AmountSheet from "../../components/v2/AmountSheet";
 import BudgetCard from "../../components/v2/BudgetCard";
+import SavingsBadge from "../../components/v2/SavingsBadge";
 import CategoryPicker from "../../components/v2/CategoryPicker";
 import CategoryTile from "../../components/v2/CategoryTile";
 
@@ -59,6 +60,7 @@ export default function MonthBudget() {
   const { year } = useApp();
   const month = Number(useParams().month);
   const { data: view } = useV2Month(year, month);
+  const { data: yearView } = useV2Year(year);
   const { data: categories = [] } = useV2Categories();
   const { createMonth, setMonthAmount } = useV2BudgetMutations(year);
   const [picking, setPicking] = useState(false);
@@ -117,14 +119,32 @@ export default function MonthBudget() {
     const unplanned = view.rows.filter((r) => r.amount == null && r.spent > 0 && byId.has(r.category_id));
     const total = budgeted.filter((r) => !byId.get(r.category_id)!.is_investment).reduce((a, r) => a + r.amount!, 0);
     const spent = view.rows.filter((r) => byId.get(r.category_id) && !byId.get(r.category_id)!.is_investment).reduce((a, r) => a + r.spent, 0);
+    const isSaving = (id: number) => !!byId.get(id)?.is_investment;
+    const savingsPlan = budgeted.filter((r) => isSaving(r.category_id)).reduce((a, r) => a + r.amount!, 0);
+    const saved = view.rows.filter((r) => isSaving(r.category_id)).reduce((a, r) => a + r.spent, 0);
+    const hasSavings = categories.some((c) => c.is_investment);
     const notIn = categories.filter((c) => !budgeted.some((r) => r.category_id === c.id));
     const save = (categoryId: number, amount: number | null) => setMonthAmount.mutate({ month, categoryId, amount });
     return (
       <div className="space-y-3 pb-6">
         {header}
-        <div className="rounded-[var(--radius)] border border-line bg-surface p-4">
-          <p className="text-[12px] font-bold uppercase tracking-wide text-faint">Spent of budget</p>
-          <p className="num mt-1 text-[24px] font-extrabold">{money(spent)} <span className="text-[15px] text-dim">/ {money(total)}</span></p>
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+          <IncomeCard month={month} income={yearView?.months[month - 1]?.income ?? 0} spent={spent} invested={saved} />
+          <div className={`${hasSavings ? "" : "col-span-2 md:col-span-2"} rounded-[var(--radius)] border border-line bg-surface p-4`}>
+            <p className="flex h-6 items-center text-[12px] font-bold uppercase tracking-wide text-faint">Spent of budget</p>
+            <p className="num mt-1 text-[20px] font-extrabold sm:text-[24px]">{money(spent)}</p>
+            <p className="num text-[13px] font-bold text-dim">of {money(total)}</p>
+          </div>
+          {hasSavings && (
+            <div className="rounded-[var(--radius)] border border-line bg-surface p-4">
+              <div className="flex h-6 items-center justify-between gap-2">
+                <p className="text-[12px] font-bold uppercase tracking-wide text-faint">Saved of plan</p>
+                <SavingsBadge />
+              </div>
+              <p className="num mt-1 text-[20px] font-extrabold text-pos sm:text-[24px]">{money(saved)}</p>
+              <p className="num text-[13px] font-bold text-dim">of {money(savingsPlan)}</p>
+            </div>
+          )}
         </div>
         <div className="grid gap-2.5 md:grid-cols-2">
           {budgeted.map((r) => (
@@ -200,6 +220,49 @@ export default function MonthBudget() {
   );
 }
 
+/** Where this month's income went: spent, invested, and what's left over (carried
+ *  forward). Saved = invested + left over. */
+function IncomeCard({ month, income, spent, invested }: { month: number; income: number; spent: number; invested: number }) {
+  const left = income - spent - invested;
+  const total = Math.max(income, spent + invested) || 1;
+  const parts = [
+    { label: "Spent", value: spent, color: "var(--warn)" },
+    { label: "Invested", value: invested, color: "var(--pos)" },
+    { label: left < 0 ? "Over income" : "Left over", value: Math.abs(left), color: left < 0 ? "var(--neg)" : "color-mix(in srgb, var(--pos) 35%, transparent)" },
+  ];
+  return (
+    <div className="col-span-2 rounded-[var(--radius)] border border-line bg-surface p-4 md:col-span-1">
+      <p className="flex h-6 items-center text-[12px] font-bold uppercase tracking-wide text-faint">Income</p>
+      {income > 0 || spent + invested > 0 ? (
+        <>
+          <p className="num mt-1 text-[20px] font-extrabold sm:text-[24px]">{money(income)}</p>
+          <div className="mt-2 flex h-2 gap-[2px] overflow-hidden rounded-full bg-surface2">
+            {parts.filter((x) => x.value > 0).map((x) => (
+              <span key={x.label} style={{ width: `${(x.value / total) * 100}%`, background: x.color }} />
+            ))}
+          </div>
+          <div className="mt-2 space-y-0.5">
+            {parts.map((x) => (
+              <p key={x.label} className="flex items-center gap-1.5 text-[12px] font-semibold text-dim">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: x.color }} />
+                <span className="flex-1">{x.label}</span>
+                <span className="num font-bold text-ink">{money(x.value)}</span>
+              </p>
+            ))}
+          </div>
+          {left >= 0 && income > 0 && (
+            <p className="mt-1.5 text-[12px] font-bold text-pos">Saved {money(invested + left)} · {Math.round(((invested + left) / income) * 100)}% of income</p>
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-[12.5px] font-medium text-dim">
+          No income logged for {MONTH_NAMES[month - 1]}. <Link to="/dashboard/income" className="font-bold underline">Add income</Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Notes for a category in a month: what's left of its annual amount (for a given
  *  month amount) and the recurring payments it includes. */
 function monthNotes(row: V2MonthRow | undefined) {
@@ -240,7 +303,7 @@ function MonthCard({ category, row, amount, onSave, onRemove }: {
   onSave: (amount: number) => void; onRemove: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const note = monthNotes(row).join(amount) || (category.is_investment ? "Savings" : null);
+  const note = monthNotes(row).join(amount) || null;
   return (
     <>
       <BudgetCard category={category} amount={amount} spent={row?.spent ?? 0} note={note} onEdit={() => setEditing(true)} onRemove={onRemove} />
