@@ -5,7 +5,7 @@ import { useV2BudgetMutations, useV2Categories, useV2Year } from "../../api/hook
 import { errorDetail } from "../../lib/api";
 import { useApp } from "../../lib/AppContext";
 import { money, MONTH_NAMES } from "../../lib/format";
-import type { BudgetCategory, V2Year } from "../../types/api";
+import type { BudgetCategory, V2Year, V2YearMonth } from "../../types/api";
 import { Button, Card, ProgressBar, Sheet } from "../../components/ui";
 import AmountSheet from "../../components/v2/AmountSheet";
 import BudgetCard from "../../components/v2/BudgetCard";
@@ -47,34 +47,71 @@ export default function Budget() {
 }
 
 function Months({ yv, year }: { yv: V2Year; year: number }) {
+  const { data: categories = [] } = useV2Categories();
   const now = new Date();
   const current = now.getFullYear() === year ? now.getMonth() + 1 : null;
+  const savingIds = new Set(categories.filter((c) => c.is_investment).map((c) => c.id));
+  const savingsPlan = (m: number) =>
+    yv.categories.filter((c) => savingIds.has(c.category_id)).reduce((t, c) => t + (c.budget_by_month[m - 1] ?? 0), 0);
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       {yv.months.map((m) => (
-        <Link
-          key={m.month}
-          to={`/dashboard/budget/${m.month}`}
-          className="rounded-[var(--radiusSm)] border bg-surface p-3.5 transition hover:border-[var(--accent)]"
-          style={{ borderColor: m.month === current ? "var(--accent)" : "var(--border)" }}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[14px] font-extrabold">{MONTH_NAMES[m.month - 1]}</span>
-            <ChevronRight size={15} className="text-faint" />
-          </div>
-          {m.created ? (
-            <>
-              <p className="num mt-1.5 text-[13px] font-bold">
-                {money(m.spent)} <span className="font-semibold text-dim">/ {money(m.budget)}</span>
-              </p>
-              <div className="mt-2"><ProgressBar value={m.spent} max={m.budget} /></div>
-            </>
-          ) : (
-            <span className="pill-muted mt-2 inline-block rounded-full px-2.5 py-0.5 text-[11.5px] font-bold">Plan</span>
-          )}
-        </Link>
+        <MonthCard key={m.month} m={m} current={m.month === current} savingsPlan={savingsPlan(m.month)} hasSavings={savingIds.size > 0} />
       ))}
     </div>
+  );
+}
+
+/** One month on the Monthly tab: spent vs budget, then income, saved and left over. */
+function MonthCard({ m, current, savingsPlan, hasSavings }: { m: V2YearMonth; current: boolean; savingsPlan: number; hasSavings: boolean }) {
+  const left = m.income - m.spent - m.invested;
+  const remaining = m.budget - m.spent;
+  const stats = [
+    { label: "Income", value: money(m.income), sub: m.income > 0 ? null : "none logged", tone: "text-ink" },
+    ...(hasSavings ? [{ label: "Saved", value: money(m.invested), sub: savingsPlan > 0 ? `of ${money(savingsPlan)}` : null, tone: "text-pos" }] : []),
+    { label: left < 0 ? "Over income" : "Left over", value: money(Math.abs(left)), sub: null, tone: left < 0 ? "text-neg" : "text-ink" },
+  ];
+  return (
+    <Link
+      to={`/dashboard/budget/${m.month}`}
+      className="flex flex-col rounded-[var(--radius)] border bg-surface p-4 transition hover:border-[var(--accent)]"
+      style={{ borderColor: current ? "var(--accent)" : "var(--border)" }}
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-[16px] font-extrabold">{MONTH_NAMES[m.month - 1]}</span>
+        {current && <span className="pill-accent rounded-full px-2 py-0.5 text-[11px] font-bold">This month</span>}
+        <ChevronRight size={16} className="ml-auto text-faint" />
+      </div>
+      {m.created ? (
+        <>
+          <div className="mt-3 flex items-baseline justify-between gap-2">
+            <p className="num text-[20px] font-extrabold">
+              {money(m.spent)} <span className="text-[13px] font-bold text-dim">of {money(m.budget)}</span>
+            </p>
+            <p className={`num shrink-0 text-[12.5px] font-bold ${remaining < 0 ? "text-neg" : "text-dim"}`}>
+              {remaining < 0 ? `${money(-remaining)} over` : `${money(remaining)} left`}
+            </p>
+          </div>
+          <div className="mt-2"><ProgressBar value={m.spent} max={m.budget} /></div>
+          <div className={`mt-3.5 grid gap-2 ${stats.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+            {stats.map((x) => (
+              <div key={x.label} className="min-w-0 rounded-[var(--radiusSm)] bg-surface2 px-2.5 py-2">
+                <p className="truncate text-[10.5px] font-bold uppercase tracking-wide text-faint">{x.label}</p>
+                <p className={`num mt-0.5 truncate text-[14px] font-extrabold ${x.tone}`}>{x.value}</p>
+                {x.sub && <p className="num truncate text-[11px] font-semibold text-dim">{x.sub}</p>}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="mt-3 flex items-center gap-2">
+          <p className="flex-1 text-[12.5px] font-medium text-dim">
+            Not planned yet{m.income > 0 ? ` · ${money(m.income)} income` : ""}
+          </p>
+          <span className="pill-accent rounded-full px-3 py-1 text-[12px] font-bold">Plan month</span>
+        </div>
+      )}
+    </Link>
   );
 }
 
