@@ -62,6 +62,12 @@ export default function MonthBudget() {
   const { data: categories = [] } = useV2Categories();
   const { createMonth, setMonthAmount } = useV2BudgetMutations(year);
   const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState<BudgetCategory | null>(null);
+  const pick = (c: BudgetCategory) => { setPicking(false); setAdding(c); };
+  const addSheet = (onSave: (amount: number) => void) => adding && (
+    <MonthAmountSheet category={adding} row={rowOf(adding.id)} title={`Add to ${MONTH_NAMES[month - 1]}`}
+      initial={Math.ceil(rowOf(adding.id)?.recurring ?? 0)} onSave={onSave} onClose={() => setAdding(null)} />
+  );
 
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const rowOf = (id: number): V2MonthRow | undefined => view?.rows.find((r) => r.category_id === id);
@@ -144,7 +150,8 @@ export default function MonthBudget() {
         )}
         <Button variant="outline" className="w-full justify-center" onClick={() => setPicking(true)}><Plus size={15} /> Add category</Button>
         {setMonthAmount.error && <p className="text-[12.5px] font-semibold text-neg">{errorDetail(setMonthAmount.error)}</p>}
-        {picking && <CategoryPicker categories={notIn} onClose={() => setPicking(false)} onPick={(c) => { setPicking(false); save(c.id, 0); }} />}
+        {picking && <CategoryPicker categories={notIn} onClose={() => setPicking(false)} onPick={pick} />}
+        {addSheet((a) => save(adding!.id, a))}
       </div>
     );
   }
@@ -155,7 +162,7 @@ export default function MonthBudget() {
   const total = draft.filter((d) => !byId.get(d.category_id)?.is_investment).reduce((a, d) => a + d.amount, 0);
   const notIn = categories.filter((c) => !draft.some((d) => d.category_id === c.id));
   const setAmount = (id: number, amount: number) => setDraft((d) => d!.map((x) => (x.category_id === id ? { ...x, amount } : x)));
-  const add = (c: BudgetCategory) => { setPicking(false); setDraft((d) => [...d!, { category_id: c.id, amount: 0 }]); };
+  const add = (id: number, amount: number) => setDraft((d) => [...d!, { category_id: id, amount }]);
 
   return (
     <div className="space-y-3 pb-28">
@@ -187,42 +194,59 @@ export default function MonthBudget() {
         </div>
         {createMonth.error && <p className="mx-auto mt-1 max-w-xl text-[12.5px] font-semibold text-neg">{errorDetail(createMonth.error)}</p>}
       </div>
-      {picking && <CategoryPicker categories={notIn} onClose={() => setPicking(false)} onPick={add} />}
+      {picking && <CategoryPicker categories={notIn} onClose={() => setPicking(false)} onPick={pick} />}
+      {addSheet((a) => add(adding!.id, a))}
     </div>
   );
 }
 
-/** One category in a month: a card that opens the amount editor. Categories in the
- *  annual budget cap the slider at what's left of their annual amount. */
+/** Notes for a category in a month: what's left of its annual amount (for a given
+ *  month amount) and the recurring payments it includes. */
+function monthNotes(row: V2MonthRow | undefined) {
+  const spent = row?.spent ?? 0;
+  const annual = (a: number) => {
+    if (row?.annual == null) return null;
+    if (row.slider_max == null) return `${money(row.pool)} left of ${money(row.annual)} this year`;
+    const left = row.slider_max - Math.max(a, spent);
+    return left < 0 ? `${money(-left)} over the year's ${money(row.annual)}` : `${money(left)} left of ${money(row.annual)} this year`;
+  };
+  const recurring = row?.recurring ? `Includes ${row.recurring_names.join(", ")} (${money(row.recurring)})` : null;
+  return { annual, recurring, join: (a: number) => [annual(a), recurring].filter(Boolean).join(" · ") };
+}
+
+/** The month amount editor (modal on desktop, drawer on mobile). */
+function MonthAmountSheet({ category, row, title, initial, onSave, onRemove, onClose }: {
+  category: BudgetCategory; row: V2MonthRow | undefined; title: string; initial: number;
+  onSave: (amount: number) => void; onRemove?: () => void; onClose: () => void;
+}) {
+  const notes = monthNotes(row);
+  return (
+    <AmountSheet
+      category={category}
+      title={title}
+      initial={initial}
+      cap={row?.slider_max}
+      hint={(a) => notes.join(a) || "Not in the annual budget."}
+      onSave={onSave}
+      onRemove={onRemove}
+      onClose={onClose}
+    />
+  );
+}
+
+/** One category in a month: a card that opens the amount editor, with a delete button. */
 function MonthCard({ category, row, amount, onSave, onRemove }: {
   category: BudgetCategory; row: V2MonthRow | undefined; amount: number;
   onSave: (amount: number) => void; onRemove: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const spent = row?.spent ?? 0;
-  const yearLeft = (a: number) => row!.slider_max! - Math.max(a, spent);
-  const annualNote = (a: number) => {
-    if (row?.annual == null) return null;
-    if (row.slider_max == null) return `${money(row.pool)} left of ${money(row.annual)} this year`;
-    const left = yearLeft(a);
-    return left < 0 ? `${money(-left)} over the year's ${money(row.annual)}` : `${money(left)} left of ${money(row.annual)} this year`;
-  };
-  const recurring = row?.recurring ? `Includes ${row.recurring_names.join(", ")} (${money(row.recurring)})` : null;
-  const note = [annualNote(amount), recurring].filter(Boolean).join(" · ") || (category.is_investment ? "Savings" : null);
+  const note = monthNotes(row).join(amount) || (category.is_investment ? "Savings" : null);
   return (
     <>
-      <BudgetCard category={category} amount={amount} spent={spent} note={note} onEdit={() => setEditing(true)} />
+      <BudgetCard category={category} amount={amount} spent={row?.spent ?? 0} note={note} onEdit={() => setEditing(true)} onRemove={onRemove} />
       {editing && (
-        <AmountSheet
-          category={category}
-          title="Month budget"
-          initial={amount}
-          cap={row?.slider_max}
-          hint={(a) => [annualNote(a), recurring].filter(Boolean).join(" · ") || "Not in the annual budget."}
-          onSave={onSave}
-          onRemove={onRemove}
-          onClose={() => setEditing(false)}
-        />
+        <MonthAmountSheet category={category} row={row} title="Month budget" initial={amount}
+          onSave={onSave} onRemove={onRemove} onClose={() => setEditing(false)} />
       )}
     </>
   );
