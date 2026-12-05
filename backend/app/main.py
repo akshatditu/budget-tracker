@@ -12,10 +12,8 @@ from app.routers import (
     auth,
     budgets,
     catalog,
-    goals,
     incomes,
     onboarding,
-    reconciliation,
     revision,
     subscriptions,
     transactions,
@@ -55,8 +53,6 @@ app.include_router(revision.router)
 app.include_router(transactions.router)
 app.include_router(subscriptions.router)
 app.include_router(incomes.router)
-app.include_router(goals.router)
-app.include_router(reconciliation.router)
 app.include_router(assets.router)
 app.include_router(views.router)
 

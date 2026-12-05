@@ -15,8 +15,6 @@ from app.main import app
 from app.models import (
     BudgetYear,
     Category,
-    Goal,
-    GoalContribution,
     Income,
     MonthlyBudget,
     MonthlySetting,
@@ -109,13 +107,8 @@ def client(monkeypatch):
     ])
     # Income gives the discretionary envelope headroom (no Bills section here).
     db.add(Income(user_id=user.id, budget_year_id=by.id, month=6, source="Salary", amount=5000))
-    # Extra context the AI revision now reads: month notes, a goal with progress,
-    # and a lifestyle profile.
+    # Extra context the AI revision now reads: month notes and a lifestyle profile.
     db.add(MonthlySetting(budget_year_id=by.id, month=3, notes="festival month"))
-    goal = Goal(user_id=user.id, name="Goa trip", target_amount=50000, target_date=date(YEAR, 12, 31))
-    db.add(goal)
-    db.flush()
-    db.add(GoalContribution(user_id=user.id, goal_id=goal.id, amount=20000, contrib_date=date(YEAR, 2, 1)))
     db.add(UserProfile(user_id=user.id, dependents=2, city_tier="metro"))
     db.commit()
 
@@ -186,7 +179,7 @@ def test_discard_leaves_budget_unchanged(client):
 # --------------------------------------------------------------------------- #
 # build_context: the enriched advisor view
 # --------------------------------------------------------------------------- #
-def test_build_context_includes_history_goals_notes_profile(client):
+def test_build_context_includes_history_notes_profile(client):
     _tc, db, grocery_id = client
     user = db.scalars(select(User)).first()
     by = db.scalars(select(BudgetYear)).first()
@@ -205,9 +198,7 @@ def test_build_context_includes_history_goals_notes_profile(client):
     # The repeated transaction note surfaces as a typical-purchase signal.
     assert "bigbasket" in item["top_notes"]
 
-    # Goal progress, month notes and profile are present.
-    goa = next(g for g in ctx["goals"] if g["name"] == "Goa trip")
-    assert goa["target_amount"] == 50000 and goa["saved"] == 20000
+    # Month notes and profile are present.
     assert {"month": 3, "note": "festival month"} in ctx["month_notes"]
     assert ctx["profile"]["dependents"] == 2 and ctx["profile"]["city_tier"] == "metro"
     # No drafts generated yet — no history.

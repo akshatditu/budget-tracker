@@ -15,10 +15,7 @@ import BudgetSetup from "./pages/BudgetSetup";
 import Transactions from "./pages/Transactions";
 import Income from "./pages/Income";
 import NetWorth from "./pages/NetWorth";
-import Goals from "./pages/Goals";
 import Recurring from "./pages/Recurring";
-import Reconciliation from "./pages/Reconciliation";
-import Guide from "./pages/Guide";
 import Settings from "./pages/Settings";
 
 // Mounted at /dashboard/*. First-run users build their sections before
@@ -40,9 +37,6 @@ function DashboardApp({ user }: { user: User }) {
           <Route path="/subscriptions" element={<Navigate to="/dashboard/recurring" replace />} />
           <Route path="/income" element={<Income />} />
           <Route path="/assets" element={<NetWorth />} />
-          <Route path="/goals" element={<Goals />} />
-          <Route path="/reconcile" element={<Reconciliation />} />
-          <Route path="/guide" element={<Guide />} />
           <Route path="/settings" element={<Settings />} />
           </Routes>
         </Layout>
