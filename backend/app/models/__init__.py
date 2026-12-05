@@ -362,6 +362,10 @@ class BudgetCategory(Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    @property
+    def archived(self) -> bool:
+        return self.archived_at is not None
+
 
 class CategoryYearBudget(Base):
     """Annual amount for a Yearly category in one v2 year (the pool months draw from)."""
@@ -418,4 +422,48 @@ class Entry(Base):
     entry_date: Mapped[date] = mapped_column(Date, index=True)
     amount: Mapped[float] = mapped_column(MONEY)
     note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    recurring_id: Mapped[int | None] = mapped_column(
+        ForeignKey("recurring_payments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RecurringPayment(Base):
+    """A v2 recurring item. `kind="expense"` posts an Entry into its category (counting
+    against that category's budget); `kind="income"` posts an IncomeEntry. Posting is lazy
+    and cursor-based, like v1 subscriptions (see services/v2_recurring.py)."""
+
+    __tablename__ = "recurring_payments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="expense", server_default="expense")
+    name: Mapped[str] = mapped_column(String(120))
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("budget_categories.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    amount: Mapped[float] = mapped_column(MONEY)
+    frequency: Mapped[str] = mapped_column(String(20))  # weekly|monthly|quarterly|semiannual|yearly
+    start_date: Mapped[date] = mapped_column(Date)
+    next_due_date: Mapped[date] = mapped_column(Date, index=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class IncomeEntry(Base):
+    """v2 income: a dated amount from a source (salary, freelance, ...)."""
+
+    __tablename__ = "income_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    budget_year_id: Mapped[int] = mapped_column(ForeignKey("budget_years.id", ondelete="CASCADE"), index=True)
+    entry_date: Mapped[date] = mapped_column(Date, index=True)
+    source: Mapped[str] = mapped_column(String(120))
+    amount: Mapped[float] = mapped_column(MONEY)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    recurring_id: Mapped[int | None] = mapped_column(
+        ForeignKey("recurring_payments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

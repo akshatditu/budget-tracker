@@ -2,18 +2,20 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, TableProperties, SlidersHorizontal,
   Receipt, Wallet, TrendingUp, Settings as SettingsIcon, ChevronLeft, ChevronRight,
-  X, LogOut, Moon, Sun, Plus, Home, BarChart3, MoreHorizontal, Repeat, type LucideIcon,
+  X, LogOut, Moon, Sun, Plus, Home, BarChart3, MoreHorizontal, Repeat, Shapes, Banknote, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../lib/AppContext";
 import { useTheme } from "../lib/theme";
 import AddExpenseSheet from "./AddExpenseSheet";
 import { useAuth, logout } from "../lib/auth";
-import { useYears, useSubscriptionSync } from "../api/hooks";
+import { useYears, useSubscriptionSync, useV2RecurringSync } from "../api/hooks";
 import NewYearDialog from "./NewYearDialog";
 import { MONTH_NAMES, MONTH_SHORT } from "../lib/format";
 import { startTour, tourSeenKey } from "../lib/tour";
 import { BudgetIQIcon } from "./Logo";
+import { useIsV2 } from "../lib/v2/useIsV2";
+import EntrySheet from "./v2/EntrySheet";
 
 interface NavItem {
   to: string;
@@ -31,6 +33,19 @@ const NAV: NavItem[] = [
   { to: "/dashboard/transactions", label: "Transactions", icon: Receipt, tour: "nav-transactions" },
   { to: "/dashboard/recurring", label: "Recurring", icon: Repeat },
   { to: "/dashboard/income", label: "Income", icon: Wallet, tour: "nav-income" },
+  { to: "/dashboard/assets", label: "Net Worth", icon: TrendingUp },
+  { to: "/dashboard/settings", label: "Settings", icon: SettingsIcon },
+];
+
+/** Nav for a v2 year (2027+). Screens are added here as they ship. */
+const NAV_V2: NavItem[] = [
+  { to: "/dashboard", label: "Home", icon: LayoutDashboard, end: true },
+  { to: "/dashboard/budget", label: "Budget", icon: Wallet },
+  { to: "/dashboard/activity", label: "Activity", icon: Receipt },
+  { to: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/dashboard/categories", label: "Categories", icon: Shapes },
+  { to: "/dashboard/recurring", label: "Recurring", icon: Repeat },
+  { to: "/dashboard/income", label: "Income", icon: Banknote },
   { to: "/dashboard/assets", label: "Net Worth", icon: TrendingUp },
   { to: "/dashboard/settings", label: "Settings", icon: SettingsIcon },
 ];
@@ -73,8 +88,21 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
   const { data: years = [] } = useYears();
   const [newYear, setNewYear] = useState<number | null>(null); // year being created via the dialog
   const { pathname } = useLocation();
-  // The month nav only belongs on the Month view, where it's actionable.
-  const showMonth = pathname.startsWith("/dashboard/month");
+  const isV2 = useIsV2();
+  // The month nav only belongs on month-scoped screens, where it's actionable.
+  const showMonth =
+    pathname.startsWith("/dashboard/month") ||
+    (isV2 && ["/dashboard", "/dashboard/activity", "/dashboard/analytics"].includes(pathname.replace(/\/$/, "")));
+
+  // Each new session opens on the v2 year (the current year once it's v2, else the
+  // next one, i.e. 2027 from now on); older years stay one tap away.
+  useEffect(() => {
+    if (years.length === 0 || sessionStorage.getItem("bt.yearPicked")) return;
+    sessionStorage.setItem("bt.yearPicked", "1");
+    const thisYear = new Date().getFullYear();
+    const v2 = years.filter((y) => y.version === 2 && y.year >= thisYear).map((y) => y.year).sort((a, b) => a - b)[0];
+    if (v2 !== undefined) setYear(v2);
+  }, [years, setYear]);
 
   // Fall back to the most recent existing year if the stored one is gone.
   useEffect(() => {
@@ -126,13 +154,20 @@ const SCREEN_TITLES: Record<string, string> = {
   "/dashboard/income": "Income",
   "/dashboard/assets": "Net Worth",
   "/dashboard/settings": "Settings",
+  "/dashboard/categories": "Categories",
+  "/dashboard/budget": "Budget",
+  "/dashboard/activity": "Activity",
+  "/dashboard/recurring": "Recurring",
+  "/dashboard/analytics": "Analytics",
 };
 
 /** Mobile header brand eyebrow + the current screen's title (the Month view shows the month). */
 function MobileHeading() {
   const { month } = useApp();
   const { pathname } = useLocation();
-  const title = pathname.startsWith("/dashboard/month") ? MONTH_NAMES[month - 1] : SCREEN_TITLES[pathname] ?? "Overview";
+  const title = pathname.startsWith("/dashboard/month")
+    ? MONTH_NAMES[month - 1]
+    : pathname.startsWith("/dashboard/budget") ? "Budget" : SCREEN_TITLES[pathname] ?? "Overview";
   return (
     <div className="min-w-0">
       <div className="truncate text-[11px] font-bold leading-none tracking-tight" style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}>
@@ -147,9 +182,10 @@ function MobileHeading() {
 }
 
 function SidebarNav({ onNavigate, withTourAnchors = false }: { onNavigate?: () => void; withTourAnchors?: boolean }) {
+  const isV2 = useIsV2();
   return (
     <nav className="flex flex-col gap-[3px] px-3">
-      {NAV.map(({ to, label, icon: Icon, end, tour }) => (
+      {(isV2 ? NAV_V2 : NAV).map(({ to, label, icon: Icon, end, tour }) => (
         <NavLink
           key={to}
           to={to}
@@ -197,6 +233,7 @@ function UserRow() {
 /** Bottom tab bar (mobile). The center ＋ opens the quick-add expense sheet. */
 function BottomNav({ onMore, onAdd }: { onMore: () => void; onAdd: () => void }) {
   const { pathname } = useLocation();
+  const isV2 = useIsV2();
   const tab = (active: boolean) =>
     active ? "var(--accent)" : "var(--faint)";
   const Item = ({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) => (
@@ -211,7 +248,7 @@ function BottomNav({ onMore, onAdd }: { onMore: () => void; onAdd: () => void })
       style={{ boxShadow: "0 -6px 24px rgba(0,0,0,.06)" }}
     >
       <Item to="/dashboard" icon={Home} label="Home" />
-      <Item to="/dashboard/month" icon={CalendarDays} label="Month" />
+      {isV2 ? <Item to="/dashboard/budget" icon={Wallet} label="Budget" /> : <Item to="/dashboard/month" icon={CalendarDays} label="Month" />}
       <button onClick={onAdd} className="flex flex-1 justify-center">
         <span
           className="-mt-5 grid h-[54px] w-[54px] place-items-center rounded-[18px] text-white"
@@ -220,7 +257,7 @@ function BottomNav({ onMore, onAdd }: { onMore: () => void; onAdd: () => void })
           <Plus size={26} />
         </span>
       </button>
-      <Item to="/dashboard/rollup" icon={BarChart3} label="Analytics" />
+      {isV2 ? <Item to="/dashboard/categories" icon={Shapes} label="Categories" /> : <Item to="/dashboard/rollup" icon={BarChart3} label="Analytics" />}
       <button
         onClick={onMore}
         className="flex flex-1 flex-col items-center gap-[3px]"
@@ -238,8 +275,10 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [addOpen, setAddOpen] = useState(false);
   const { pathname } = useLocation();
   const { data: user } = useAuth();
+  const isV2 = useIsV2();
 
   useSubscriptionSync(); // post any recurring charges that fell due since the last visit
+  useV2RecurringSync(); // same for v2 (2027+) recurring payments and income
 
   useEffect(() => setDrawerOpen(false), [pathname]);
 
@@ -318,7 +357,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       </div>
 
       <BottomNav onMore={() => setDrawerOpen(true)} onAdd={() => setAddOpen(true)} />
-      <AddExpenseSheet open={addOpen} onClose={() => setAddOpen(false)} />
+      {!isV2 && <AddExpenseSheet open={addOpen} onClose={() => setAddOpen(false)} />}
+      {isV2 && addOpen && <EntrySheet onClose={() => setAddOpen(false)} />}
     </div>
   );
 }

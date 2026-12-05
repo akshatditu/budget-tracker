@@ -112,3 +112,30 @@ export function SavingsRateSparkline({ data }: { data: SavingsRatePoint[] }) {
     </ResponsiveContainer>
   );
 }
+
+export interface BudgetVsSpentPoint {
+  month: string;
+  spent: number;
+  budget: number;
+}
+
+/** v2 Analytics: spent per month (bars) against that month's budget (dashed step line). */
+export function BudgetVsSpentChart({ data }: { data: BudgetVsSpentPoint[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={200}>
+      <ComposedChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: 6 }}>
+        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
+        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={TICK} />
+        <YAxis axisLine={false} tickLine={false} tick={TICK} tickFormatter={tickINR} width={52} />
+        <Tooltip
+          contentStyle={TOOLTIP_STYLE}
+          labelStyle={TOOLTIP_LABEL}
+          cursor={{ fill: "var(--surface2)" }}
+          formatter={(v: ChartValue, name: string) => [moneyChart(v), name === "spent" ? "Spent" : "Budget"]}
+        />
+        <Bar dataKey="spent" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={22} />
+        <Line dataKey="budget" type="step" stroke="var(--dim)" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}

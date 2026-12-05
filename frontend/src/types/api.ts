@@ -561,3 +561,156 @@ export interface Dashboard {
   top_categories: TopCategoryRow[];
   needs_attention: AttentionItem[];
 }
+
+// ---- v2 (2027+): flat categories ----
+export type CategoryMode = "monthly" | "yearly";
+
+export interface BudgetCategory {
+  id: number;
+  name: string;
+  /** Key into lib/v2/icons. */
+  icon: string;
+  /** Key into lib/v2/colors. */
+  color: string;
+  mode: CategoryMode;
+  is_investment: boolean;
+  sort_order: number;
+  archived: boolean;
+}
+
+export interface BudgetCategoryCreate {
+  name: string;
+  icon: string;
+  color: string;
+  mode?: CategoryMode;
+  is_investment?: boolean;
+}
+
+export interface BudgetCategoryUpdate extends Partial<BudgetCategoryCreate> {
+  id: number;
+  sort_order?: number;
+  archived?: boolean;
+}
+
+export interface V2MonthRow {
+  category_id: number;
+  /** null = not budgeted this month. */
+  amount: number | null;
+  spent: number;
+  /** Yearly categories with an annual amount; otherwise null. */
+  annual: number | null;
+  /** Annual amount left to allocate (negative = over annual). */
+  pool: number | null;
+  /** Largest amount that keeps the pool at or above zero; null = no cap. */
+  slider_max: number | null;
+  /** Recurring expenses due in this category this month (pre-fills a draft). */
+  recurring: number;
+  recurring_names: string[];
+}
+
+export interface V2Month {
+  year: number;
+  month: number;
+  created: boolean;
+  rows: V2MonthRow[];
+}
+
+export interface V2YearMonth {
+  month: number;
+  created: boolean;
+  /** Budget and spent exclude Savings/investment categories. */
+  budget: number;
+  spent: number;
+  invested: number;
+  income: number;
+}
+
+export interface V2YearCategory {
+  category_id: number;
+  annual: number | null;
+  allocated: number;
+  spent: number;
+  pool: number | null;
+  /** Jan..Dec */
+  budget_by_month: number[];
+  spent_by_month: number[];
+}
+
+export interface V2Year {
+  year: number;
+  months: V2YearMonth[];
+  categories: V2YearCategory[];
+}
+
+export interface V2Entry {
+  id: number;
+  category_id: number;
+  entry_date: string;
+  amount: number;
+  note: string | null;
+  /** No budget for this category in the entry's month. */
+  unplanned: boolean;
+  /** Auto-posted by a recurring payment. */
+  recurring: boolean;
+}
+
+export interface V2EntryCreate {
+  category_id: number;
+  entry_date: string;
+  amount: number;
+  note?: string | null;
+}
+
+export interface V2EntryUpdate extends Partial<V2EntryCreate> {
+  id: number;
+}
+
+export type RecurringKind = "expense" | "income";
+
+export interface V2Recurring {
+  id: number;
+  kind: RecurringKind;
+  name: string;
+  category_id: number | null;
+  amount: number;
+  frequency: Frequency;
+  start_date: string;
+  next_due_date: string;
+  end_date: string | null;
+  active: boolean;
+}
+
+export interface V2RecurringCreate {
+  kind: RecurringKind;
+  name: string;
+  category_id: number | null;
+  amount: number;
+  frequency: Frequency;
+  start_date: string;
+  end_date?: string | null;
+}
+
+export interface V2RecurringUpdate {
+  id: number;
+  name?: string;
+  category_id?: number | null;
+  amount?: number;
+  end_date?: string | null;
+  active?: boolean;
+}
+
+export interface V2Income {
+  id: number;
+  entry_date: string;
+  source: string;
+  amount: number;
+  note: string | null;
+  recurring: boolean;
+}
+
+export interface V2IncomeCreate {
+  entry_date: string;
+  source: string;
+  amount: number;
+  note?: string | null;
+}

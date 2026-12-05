@@ -53,7 +53,9 @@ def _in_range(sub: Subscription, d: date) -> bool:
 def post_due(db: Session, user: User, today: date) -> int:
     """Post every due occurrence of the user's active subscriptions. Rows are locked so
     concurrent syncs (two tabs) can't double-post. Stops at an occurrence whose budget
-    year doesn't exist yet, leaving the cursor so it posts once the year is created."""
+    year doesn't exist yet, leaving the cursor so it posts once the year is created.
+    These are v1 recurring items, so they only post into v1 years: a v2 year (2027+)
+    has its own recurring payments and must never get v1 transactions."""
     subs = db.scalars(
         select(Subscription)
         .where(
@@ -64,7 +66,7 @@ def post_due(db: Session, user: User, today: date) -> int:
         .with_for_update()
     ).all()
     years = dict(
-        db.execute(select(BudgetYear.year, BudgetYear.id).where(BudgetYear.user_id == user.id)).all()
+        db.execute(select(BudgetYear.year, BudgetYear.id).where(BudgetYear.user_id == user.id, BudgetYear.version == 1)).all()
     )
     posted = 0
     for sub in subs:

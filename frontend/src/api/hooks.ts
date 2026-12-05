@@ -10,7 +10,20 @@ import type {
   AssetHolding,
   AssetHoldingCreate,
   AssetHoldingUpdate,
+  BudgetCategory,
+  BudgetCategoryCreate,
+  BudgetCategoryUpdate,
   BudgetRevisionDraft,
+  V2Entry,
+  V2Income,
+  V2IncomeCreate,
+  V2Recurring,
+  V2RecurringCreate,
+  V2RecurringUpdate,
+  V2EntryCreate,
+  V2EntryUpdate,
+  V2Month,
+  V2Year,
   Category,
   CategoryCreate,
   CategoryUpdate,
@@ -395,4 +408,155 @@ export const useSubscriptionSync = () => {
     },
   });
   useEffect(() => mutate(), [mutate]);
+};
+
+
+// ---- v2 (2027+) ----
+export const useV2Categories = (includeArchived = false) =>
+  useQuery({
+    queryKey: ["v2-categories", includeArchived],
+    queryFn: () => get<BudgetCategory[]>(`/v2/categories${includeArchived ? "?include_archived=true" : ""}`),
+  });
+
+export const useV2CategoryMutations = () => {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ["v2-categories"] });
+  return {
+    create: useMutation({
+      mutationFn: (b: BudgetCategoryCreate) => api.post<BudgetCategory>("/v2/categories", b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...b }: BudgetCategoryUpdate) => api.patch<BudgetCategory>(`/v2/categories/${id}`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.delete(`/v2/categories/${id}`),
+      onSuccess: done,
+    }),
+  };
+};
+
+const invalidateV2Budget = (qc: QueryClient, year: number) => {
+  qc.invalidateQueries({ queryKey: ["v2-year", year] });
+  qc.invalidateQueries({ queryKey: ["v2-month", year] });
+};
+
+export const useV2Year = (year: number) =>
+  useQuery({ queryKey: ["v2-year", year], queryFn: () => get<V2Year>(`/v2/years/${year}/budget`) });
+
+export const useV2Month = (year: number, month: number, enabled = true) =>
+  useQuery({
+    queryKey: ["v2-month", year, month],
+    queryFn: () => get<V2Month>(`/v2/years/${year}/months/${month}`),
+    enabled,
+  });
+
+export const useV2BudgetMutations = (year: number) => {
+  const qc = useQueryClient();
+  const done = () => invalidateV2Budget(qc, year);
+  return {
+    setAnnual: useMutation({
+      mutationFn: ({ categoryId, amount }: { categoryId: number; amount: number | null }) =>
+        api.put<V2Year>(`/v2/years/${year}/categories/${categoryId}/annual`, { amount }).then((r) => r.data),
+      onSuccess: done,
+    }),
+    createMonth: useMutation({
+      mutationFn: ({ month, rows }: { month: number; rows: { category_id: number; amount: number }[] }) =>
+        api.post<V2Month>(`/v2/years/${year}/months/${month}`, { rows }).then((r) => r.data),
+      onSuccess: done,
+    }),
+    setMonthAmount: useMutation({
+      mutationFn: ({ month, categoryId, amount }: { month: number; categoryId: number; amount: number | null }) =>
+        api.put<V2Month>(`/v2/years/${year}/months/${month}/categories/${categoryId}`, { amount }).then((r) => r.data),
+      onSuccess: done,
+    }),
+  };
+};
+
+export const useV2Entries = (year: number, month?: number) =>
+  useQuery({
+    queryKey: ["v2-entries", year, month ?? "all"],
+    queryFn: () => get<V2Entry[]>(`/v2/years/${year}/entries`, month ? { month } : undefined),
+  });
+
+export const useV2EntryMutations = (year: number) => {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["v2-entries", year] });
+    invalidateV2Budget(qc, year);
+  };
+  return {
+    create: useMutation({
+      mutationFn: (b: V2EntryCreate) => api.post<V2Entry>(`/v2/years/${year}/entries`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...b }: V2EntryUpdate) => api.patch<V2Entry>(`/v2/years/${year}/entries/${id}`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.delete(`/v2/years/${year}/entries/${id}`),
+      onSuccess: done,
+    }),
+  };
+};
+
+export const useV2Recurring = () =>
+  useQuery({ queryKey: ["v2-recurring"], queryFn: () => get<V2Recurring[]>("/v2/recurring") });
+
+export const useV2RecurringMutations = () => {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["v2-recurring"] });
+    qc.invalidateQueries({ queryKey: ["v2-month"] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (b: V2RecurringCreate) => api.post<V2Recurring>("/v2/recurring", b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...b }: V2RecurringUpdate) => api.patch<V2Recurring>(`/v2/recurring/${id}`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.delete(`/v2/recurring/${id}`),
+      onSuccess: done,
+    }),
+  };
+};
+
+/** Post v2 recurring payments that fell due since the last visit (lazy catch-up). */
+export const useV2RecurringSync = () => {
+  const qc = useQueryClient();
+  const { mutate } = useMutation({
+    mutationFn: () => api.post<{ posted: number }>("/v2/recurring/sync").then((r) => r.data),
+    onSuccess: ({ posted }) => {
+      if (!posted) return;
+      ["v2-entries", "v2-income", "v2-year", "v2-month", "v2-recurring"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+  useEffect(() => mutate(), [mutate]);
+};
+
+export const useV2Income = (year: number) =>
+  useQuery({ queryKey: ["v2-income", year], queryFn: () => get<V2Income[]>(`/v2/years/${year}/income`) });
+
+export const useV2IncomeMutations = (year: number) => {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["v2-income", year] });
+    qc.invalidateQueries({ queryKey: ["v2-year", year] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (b: V2IncomeCreate) => api.post<V2Income>(`/v2/years/${year}/income`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.delete(`/v2/years/${year}/income/${id}`),
+      onSuccess: done,
+    }),
+  };
 };
