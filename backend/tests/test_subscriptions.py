@@ -113,6 +113,16 @@ def test_missing_budget_year_halts_until_created(env):
     assert post_due(db, user, date(2027, 2, 5)) == 2
 
 
+def test_v1_recurring_never_posts_into_a_v2_year(env):
+    _, db, user, _, subcat = env
+    s = _sub(db, user, subcat, next_due_date=date(2026, 12, 1))
+    db.add(BudgetYear(user_id=user.id, year=2027, version=2))
+    db.commit()
+    assert post_due(db, user, date(2027, 2, 5)) == 1  # Dec 2026 only
+    assert [t.txn_date for t in _txns(db, s)] == [date(2026, 12, 1)]
+    assert s.next_due_date == date(2027, 1, 1)
+
+
 def test_end_date_and_pause_respected(env):
     _, db, user, _, subcat = env
     ended = _sub(db, user, subcat, next_due_date=date(2026, 7, 1), end_date=date(2026, 8, 15))

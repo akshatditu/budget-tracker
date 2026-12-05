@@ -303,3 +303,36 @@ class UpcomingChargeOut(BaseModel):
     subcategory_id: int
     amount: float
     due_date: date
+
+
+# ---- v2 (2027+): flat categories ----
+CategoryMode = Literal["monthly", "yearly"]
+
+
+class BudgetCategoryOut(ORMModel):
+    id: int
+    name: str
+    icon: str
+    color: str
+    mode: CategoryMode
+    is_investment: bool
+    sort_order: int
+    archived: bool
+
+
+class BudgetCategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    icon: str = Field(min_length=1, max_length=40)
+    color: str = Field(min_length=1, max_length=20)
+    mode: CategoryMode = "monthly"
+    is_investment: bool = False
+
+
+class BudgetCategoryUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    icon: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    color: Optional[str] = Field(default=None, min_length=1, max_length=20)
+    mode: Optional[CategoryMode] = None
+    is_investment: Optional[bool] = None
+    sort_order: Optional[int] = None
+    archived: Optional[bool] = None  # false restores an archived category

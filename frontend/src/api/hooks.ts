@@ -10,6 +10,9 @@ import type {
   AssetHolding,
   AssetHoldingCreate,
   AssetHoldingUpdate,
+  BudgetCategory,
+  BudgetCategoryCreate,
+  BudgetCategoryUpdate,
   BudgetRevisionDraft,
   Category,
   CategoryCreate,
@@ -395,4 +398,31 @@ export const useSubscriptionSync = () => {
     },
   });
   useEffect(() => mutate(), [mutate]);
+};
+
+
+// ---- v2 (2027+) ----
+export const useV2Categories = (includeArchived = false) =>
+  useQuery({
+    queryKey: ["v2-categories", includeArchived],
+    queryFn: () => get<BudgetCategory[]>(`/v2/categories${includeArchived ? "?include_archived=true" : ""}`),
+  });
+
+export const useV2CategoryMutations = () => {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ["v2-categories"] });
+  return {
+    create: useMutation({
+      mutationFn: (b: BudgetCategoryCreate) => api.post<BudgetCategory>("/v2/categories", b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...b }: BudgetCategoryUpdate) => api.patch<BudgetCategory>(`/v2/categories/${id}`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.delete(`/v2/categories/${id}`),
+      onSuccess: done,
+    }),
+  };
 };

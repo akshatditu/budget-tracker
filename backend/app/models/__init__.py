@@ -362,6 +362,10 @@ class BudgetCategory(Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    @property
+    def archived(self) -> bool:
+        return self.archived_at is not None
+
 
 class CategoryYearBudget(Base):
     """Annual amount for a Yearly category in one v2 year (the pool months draw from)."""

@@ -561,3 +561,33 @@ export interface Dashboard {
   top_categories: TopCategoryRow[];
   needs_attention: AttentionItem[];
 }
+
+// ---- v2 (2027+): flat categories ----
+export type CategoryMode = "monthly" | "yearly";
+
+export interface BudgetCategory {
+  id: number;
+  name: string;
+  /** Key into lib/v2/icons. */
+  icon: string;
+  /** Key into lib/v2/colors. */
+  color: string;
+  mode: CategoryMode;
+  is_investment: boolean;
+  sort_order: number;
+  archived: boolean;
+}
+
+export interface BudgetCategoryCreate {
+  name: string;
+  icon: string;
+  color: string;
+  mode?: CategoryMode;
+  is_investment?: boolean;
+}
+
+export interface BudgetCategoryUpdate extends Partial<BudgetCategoryCreate> {
+  id: number;
+  sort_order?: number;
+  archived?: boolean;
+}
