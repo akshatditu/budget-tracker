@@ -137,6 +137,7 @@ function Annual({ yv, year }: { yv: V2Year; year: number }) {
                   leftLabel="left to plan"
                   note={!s.annual ? (s.allocated > 0 ? `Set the amount · ${money(s.allocated)} already in months` : "Set the amount for the year") : null}
                   onEdit={() => setEditing(c.id)}
+                  onRemove={() => setAnnual.mutate({ categoryId: c.id, amount: null })}
                 />
               );
             })}
