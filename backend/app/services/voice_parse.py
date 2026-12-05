@@ -38,8 +38,10 @@ SYSTEM_PROMPT = (
     "(sabzi/kirana/doodh -> groceries; petrol/diesel -> fuel; Swiggy/Zomato -> food or eating out; "
     "Uber/Ola/auto/metro -> travel or transport). If nothing fits, use the category named Others "
     "if it exists.\n"
-    "- date: YYYY-MM-DD taken from the calendar given. The note describes past spending, so "
-    "'kal' means yesterday and 'parso' the day before yesterday. A bare day number ('on the 3rd') "
+    "- date: YYYY-MM-DD. If the note says a full date with a year ('7th January 2027'), use "
+    "exactly that date, even if it is after today. A day and month without a year ('7th "
+    "January') is in the budget year given. Relative words come from the calendar: 'kal' "
+    "means yesterday and 'parso' the day before yesterday. A bare day number ('on the 3rd') "
     "is the latest past date with that day. No date mentioned means today.\n"
     "- note: 1-4 words saying what it was for, in the user's words (e.g. 'sabzi', 'petrol'). "
     "Empty string if nothing beyond the category.\n"
@@ -106,19 +108,23 @@ def transcribe(audio: bytes, filename: str, content_type: str, category_names: l
         return None
 
 
-def extract_entries(text: str, category_names: list[str], today: date) -> list[dict] | None:
-    """Text to raw entries (unchecked). Returns None on any failure."""
-    user_prompt = (
+def user_prompt(text: str, category_names: list[str], today: date, year: int) -> str:
+    return (
+        f"Budget year: {year}\n\n"
         f"Calendar (newest first):\n{calendar_lines(today)}\n\n"
         f"User's categories: {', '.join(category_names)}\n\n"
         f"Spoken note: {text}"
     )
+
+
+def extract_entries(text: str, category_names: list[str], today: date, year: int) -> list[dict] | None:
+    """Text to raw entries (unchecked). Returns None on any failure."""
     body = {
         "model": settings.openai_model_voice,
         "reasoning_effort": "none",
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_prompt},
+            {"role": "user", "content": user_prompt(text, category_names, today, year)},
         ],
         "response_format": {
             "type": "json_schema",
@@ -144,7 +150,8 @@ def build_drafts(
     raw: list[dict], categories: dict[str, int], fallback_id: int, today: date, year: int
 ) -> tuple[list[dict], list[str]]:
     """Check the model's output: drop entries without a positive amount, map category
-    names to ids (unknown -> fallback), keep dates in the past and inside ``year``."""
+    names to ids (unknown -> fallback), keep dates inside ``year``. A date after today is
+    kept: the user may log ahead into next year's budget by saying the date."""
     drafts: list[dict] = []
     warnings: list[str] = []
     by_lower = {name.lower(): cid for name, cid in categories.items()}
@@ -160,7 +167,6 @@ def build_drafts(
             d = date.fromisoformat(str(item.get("date", "")))
         except ValueError:
             d = today
-        d = min(d, today)  # spending is never in the future
         if d.year != year:
             clamped = _clamp_to_year(d, year)
             msg = f"{d:%d %b %Y} is outside {year}, so the date is set to {clamped:%d %b}. Change it if needed."
