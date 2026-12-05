@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # --- Voice expense entry ---
     # OpenAI key for transcribing and parsing spoken expenses. Blank turns voice entry off.
     openai_api_key: str = ""
+    # Speech-to-text model, and the chat model that turns the transcript into entries.
+    openai_model_transcribe: str = "gpt-transcribe"
+    openai_model_voice: str = "gpt-6-luna"
 
     @property
     def cors_origin_list(self) -> list[str]:

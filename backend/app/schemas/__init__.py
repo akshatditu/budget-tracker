@@ -381,6 +381,24 @@ class V2EntryOut(BaseModel):
     recurring: bool = False  # auto-posted by a recurring payment
 
 
+class VoiceTextIn(BaseModel):
+    year: int
+    text: str = Field(min_length=1, max_length=500)
+
+
+class VoiceDraft(BaseModel):
+    amount: float
+    category_id: int
+    entry_date: date
+    note: Optional[str] = None
+
+
+class VoiceParseOut(BaseModel):
+    transcript: str
+    drafts: list[VoiceDraft] = []
+    warnings: list[str] = []
+
+
 RecurringKind = Literal["expense", "income"]
 
 

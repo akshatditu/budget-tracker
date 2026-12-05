@@ -21,6 +21,7 @@ from app.routers import (
     v2_entries,
     v2_income,
     v2_recurring,
+    v2_voice,
     views,
     years,
 )
@@ -63,6 +64,7 @@ app.include_router(v2_budget.router)
 app.include_router(v2_entries.router)
 app.include_router(v2_income.router)
 app.include_router(v2_recurring.router)
+app.include_router(v2_voice.router)
 
 
 # Serve the built SPA same-origin (only when a production build is present, so
