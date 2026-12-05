@@ -11,9 +11,10 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import BudgetCategory, BudgetMonth, BudgetYear, CategoryMonthBudget, CategoryYearBudget, Entry
+from app.models import BudgetCategory, BudgetMonth, BudgetYear, CategoryMonthBudget, CategoryYearBudget, Entry, IncomeEntry
 from app.services.allocation import slider_max, yearly_pool
 from app.services.rollup import f
+from app.services.v2_recurring import due_in_month
 
 
 def _spent(db: Session, by: BudgetYear) -> dict[tuple[int, int], float]:
@@ -68,10 +69,13 @@ def _pool(cat: BudgetCategory, annual: dict[int, float], alloc, spent, year: int
 def month_view(db: Session, by: BudgetYear, month: int, today: date | None = None) -> dict:
     alloc, spent, annual = _allocated(db, by), _spent(db, by), _annual(db, by)
     used_ids = {c for c, _ in alloc} | {c for c, _ in spent} | set(annual)
+    recurring = due_in_month(db, by.user_id, by.year, month)
     rows = []
     for cat in _categories(db, by, used_ids):
         pool = _pool(cat, annual, alloc, spent, by.year, today)
         rows.append({
+            "recurring": sum(a for _, a in recurring.get(cat.id, [])),
+            "recurring_names": [n for n, _ in recurring.get(cat.id, [])],
             "category_id": cat.id,
             "amount": alloc.get((cat.id, month)),  # None = not budgeted this month
             "spent": spent.get((cat.id, month), 0.0),
@@ -88,6 +92,9 @@ def year_view(db: Session, by: BudgetYear, today: date | None = None) -> dict:
     cats = _categories(db, by, used_ids)
     investment = {c.id for c in cats if c.is_investment}
     created = created_months(db, by)
+    income: dict[int, float] = defaultdict(float)
+    for d, amt in db.execute(select(IncomeEntry.entry_date, IncomeEntry.amount).where(IncomeEntry.budget_year_id == by.id)):
+        income[d.month] += f(amt)
 
     months = []
     for m in range(1, 13):
@@ -97,6 +104,7 @@ def year_view(db: Session, by: BudgetYear, today: date | None = None) -> dict:
             "budget": sum(a for (c, mm), a in alloc.items() if mm == m and c not in investment),
             "spent": sum(s for (c, mm), s in spent.items() if mm == m and c not in investment),
             "invested": sum(s for (c, mm), s in spent.items() if mm == m and c in investment),
+            "income": income[m],
         })
     categories = []
     for cat in cats:

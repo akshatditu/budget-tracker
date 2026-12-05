@@ -15,6 +15,11 @@ import type {
   BudgetCategoryUpdate,
   BudgetRevisionDraft,
   V2Entry,
+  V2Income,
+  V2IncomeCreate,
+  V2Recurring,
+  V2RecurringCreate,
+  V2RecurringUpdate,
   V2EntryCreate,
   V2EntryUpdate,
   V2Month,
@@ -492,6 +497,65 @@ export const useV2EntryMutations = (year: number) => {
     }),
     remove: useMutation({
       mutationFn: (id: number) => api.delete(`/v2/years/${year}/entries/${id}`),
+      onSuccess: done,
+    }),
+  };
+};
+
+export const useV2Recurring = () =>
+  useQuery({ queryKey: ["v2-recurring"], queryFn: () => get<V2Recurring[]>("/v2/recurring") });
+
+export const useV2RecurringMutations = () => {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["v2-recurring"] });
+    qc.invalidateQueries({ queryKey: ["v2-month"] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (b: V2RecurringCreate) => api.post<V2Recurring>("/v2/recurring", b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...b }: V2RecurringUpdate) => api.patch<V2Recurring>(`/v2/recurring/${id}`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.delete(`/v2/recurring/${id}`),
+      onSuccess: done,
+    }),
+  };
+};
+
+/** Post v2 recurring payments that fell due since the last visit (lazy catch-up). */
+export const useV2RecurringSync = () => {
+  const qc = useQueryClient();
+  const { mutate } = useMutation({
+    mutationFn: () => api.post<{ posted: number }>("/v2/recurring/sync").then((r) => r.data),
+    onSuccess: ({ posted }) => {
+      if (!posted) return;
+      ["v2-entries", "v2-income", "v2-year", "v2-month", "v2-recurring"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+  useEffect(() => mutate(), [mutate]);
+};
+
+export const useV2Income = (year: number) =>
+  useQuery({ queryKey: ["v2-income", year], queryFn: () => get<V2Income[]>(`/v2/years/${year}/income`) });
+
+export const useV2IncomeMutations = (year: number) => {
+  const qc = useQueryClient();
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ["v2-income", year] });
+    qc.invalidateQueries({ queryKey: ["v2-year", year] });
+  };
+  return {
+    create: useMutation({
+      mutationFn: (b: V2IncomeCreate) => api.post<V2Income>(`/v2/years/${year}/income`, b).then((r) => r.data),
+      onSuccess: done,
+    }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.delete(`/v2/years/${year}/income/${id}`),
       onSuccess: done,
     }),
   };

@@ -2,14 +2,14 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, TableProperties, SlidersHorizontal,
   Receipt, Wallet, TrendingUp, Settings as SettingsIcon, ChevronLeft, ChevronRight,
-  X, LogOut, Moon, Sun, Plus, Home, BarChart3, MoreHorizontal, Repeat, Shapes, type LucideIcon,
+  X, LogOut, Moon, Sun, Plus, Home, BarChart3, MoreHorizontal, Repeat, Shapes, Banknote, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useApp } from "../lib/AppContext";
 import { useTheme } from "../lib/theme";
 import AddExpenseSheet from "./AddExpenseSheet";
 import { useAuth, logout } from "../lib/auth";
-import { useYears, useSubscriptionSync } from "../api/hooks";
+import { useYears, useSubscriptionSync, useV2RecurringSync } from "../api/hooks";
 import NewYearDialog from "./NewYearDialog";
 import { MONTH_NAMES, MONTH_SHORT } from "../lib/format";
 import { startTour, tourSeenKey } from "../lib/tour";
@@ -43,6 +43,8 @@ const NAV_V2: NavItem[] = [
   { to: "/dashboard/budget", label: "Budget", icon: Wallet },
   { to: "/dashboard/activity", label: "Activity", icon: Receipt },
   { to: "/dashboard/categories", label: "Categories", icon: Shapes },
+  { to: "/dashboard/recurring", label: "Recurring", icon: Repeat },
+  { to: "/dashboard/income", label: "Income", icon: Banknote },
   { to: "/dashboard/assets", label: "Net Worth", icon: TrendingUp },
   { to: "/dashboard/settings", label: "Settings", icon: SettingsIcon },
 ];
@@ -90,6 +92,16 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
   const showMonth =
     pathname.startsWith("/dashboard/month") ||
     (isV2 && ["/dashboard", "/dashboard/activity"].includes(pathname.replace(/\/$/, "")));
+
+  // Each new session opens on the v2 year (the current year once it's v2, else the
+  // next one, i.e. 2027 from now on); older years stay one tap away.
+  useEffect(() => {
+    if (years.length === 0 || sessionStorage.getItem("bt.yearPicked")) return;
+    sessionStorage.setItem("bt.yearPicked", "1");
+    const thisYear = new Date().getFullYear();
+    const v2 = years.filter((y) => y.version === 2 && y.year >= thisYear).map((y) => y.year).sort((a, b) => a - b)[0];
+    if (v2 !== undefined) setYear(v2);
+  }, [years, setYear]);
 
   // Fall back to the most recent existing year if the stored one is gone.
   useEffect(() => {
@@ -144,6 +156,7 @@ const SCREEN_TITLES: Record<string, string> = {
   "/dashboard/categories": "Categories",
   "/dashboard/budget": "Budget",
   "/dashboard/activity": "Activity",
+  "/dashboard/recurring": "Recurring",
 };
 
 /** Mobile header brand eyebrow + the current screen's title (the Month view shows the month). */
@@ -263,6 +276,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const isV2 = useIsV2();
 
   useSubscriptionSync(); // post any recurring charges that fell due since the last visit
+  useV2RecurringSync(); // same for v2 (2027+) recurring payments and income
 
   useEffect(() => setDrawerOpen(false), [pathname]);
 

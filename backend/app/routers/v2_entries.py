@@ -26,6 +26,7 @@ def _out(e: Entry, budgeted: set[tuple[int, int]]) -> dict:
     return {
         "id": e.id, "category_id": e.category_id, "entry_date": e.entry_date, "amount": f(e.amount),
         "note": e.note, "unplanned": (e.category_id, e.entry_date.month) not in budgeted,
+        "recurring": e.recurring_id is not None,
     }
 
 

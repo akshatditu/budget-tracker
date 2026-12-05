@@ -74,12 +74,20 @@ export default function MonthBudget() {
   const [copyFrom, setCopyFrom] = useState<number | null | undefined>(undefined);
   const { data: source } = useV2Month(year, copyFrom ?? 0, !!copyFrom);
   useEffect(() => {
-    if (copyFrom === null) setDraft([]);
-    else if (copyFrom && source) {
-      setDraft(source.rows.filter((r) => r.amount != null && byId.has(r.category_id)).map((r) => ({ category_id: r.category_id, amount: r.amount! })));
+    if (copyFrom === undefined || !view || (copyFrom && !source)) return;
+    const base: Draft = copyFrom
+      ? source!.rows.filter((r) => r.amount != null && byId.has(r.category_id)).map((r) => ({ category_id: r.category_id, amount: r.amount! }))
+      : [];
+    // Recurring payments due this month always get at least their amount.
+    for (const r of view.rows) {
+      if (r.recurring <= 0 || !byId.has(r.category_id)) continue;
+      const d = base.find((x) => x.category_id === r.category_id);
+      if (d) d.amount = Math.max(d.amount, Math.ceil(r.recurring));
+      else base.push({ category_id: r.category_id, amount: Math.ceil(r.recurring) });
     }
-    if (copyFrom === null || source) setCopyFrom(undefined);
-  }, [copyFrom, source, byId]);
+    setDraft(base);
+    setCopyFrom(undefined);
+  }, [copyFrom, source, byId, view]);
 
   const create = () =>
     createMonth.mutate(

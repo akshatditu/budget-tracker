@@ -603,6 +603,9 @@ export interface V2MonthRow {
   pool: number | null;
   /** Largest amount that keeps the pool at or above zero; null = no cap. */
   slider_max: number | null;
+  /** Recurring expenses due in this category this month (pre-fills a draft). */
+  recurring: number;
+  recurring_names: string[];
 }
 
 export interface V2Month {
@@ -619,6 +622,7 @@ export interface V2YearMonth {
   budget: number;
   spent: number;
   invested: number;
+  income: number;
 }
 
 export interface V2YearCategory {
@@ -643,6 +647,8 @@ export interface V2Entry {
   note: string | null;
   /** No budget for this category in the entry's month. */
   unplanned: boolean;
+  /** Auto-posted by a recurring payment. */
+  recurring: boolean;
 }
 
 export interface V2EntryCreate {
@@ -654,4 +660,54 @@ export interface V2EntryCreate {
 
 export interface V2EntryUpdate extends Partial<V2EntryCreate> {
   id: number;
+}
+
+export type RecurringKind = "expense" | "income";
+
+export interface V2Recurring {
+  id: number;
+  kind: RecurringKind;
+  name: string;
+  category_id: number | null;
+  amount: number;
+  frequency: Frequency;
+  start_date: string;
+  next_due_date: string;
+  end_date: string | null;
+  active: boolean;
+}
+
+export interface V2RecurringCreate {
+  kind: RecurringKind;
+  name: string;
+  category_id: number | null;
+  amount: number;
+  frequency: Frequency;
+  start_date: string;
+  end_date?: string | null;
+}
+
+export interface V2RecurringUpdate {
+  id: number;
+  name?: string;
+  category_id?: number | null;
+  amount?: number;
+  end_date?: string | null;
+  active?: boolean;
+}
+
+export interface V2Income {
+  id: number;
+  entry_date: string;
+  source: string;
+  amount: number;
+  note: string | null;
+  recurring: boolean;
+}
+
+export interface V2IncomeCreate {
+  entry_date: string;
+  source: string;
+  amount: number;
+  note?: string | null;
 }

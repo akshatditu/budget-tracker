@@ -358,6 +358,8 @@ class V2MonthRow(BaseModel):
     annual: Optional[float]  # Yearly categories with an annual amount
     pool: Optional[float]  # annual left to allocate (can be negative)
     slider_max: Optional[float]  # largest amount that keeps the pool >= 0 (null = no cap)
+    recurring: float  # recurring expenses due in this category this month
+    recurring_names: list[str]
 
 
 class V2MonthOut(BaseModel):
@@ -373,6 +375,7 @@ class V2YearMonth(BaseModel):
     budget: float  # excludes Savings/investment categories
     spent: float  # excludes Savings/investment categories
     invested: float
+    income: float
 
 
 class V2YearCategory(BaseModel):
@@ -410,3 +413,61 @@ class V2EntryOut(BaseModel):
     amount: float
     note: Optional[str]
     unplanned: bool  # no budget for this category in the entry's month
+    recurring: bool = False  # auto-posted by a recurring payment
+
+
+RecurringKind = Literal["expense", "income"]
+
+
+class V2RecurringIn(BaseModel):
+    kind: RecurringKind = "expense"
+    name: str = Field(min_length=1, max_length=120)
+    category_id: Optional[int] = None  # required for expense
+    amount: float = Field(gt=0)
+    frequency: Frequency
+    start_date: date
+    end_date: Optional[date] = None
+
+
+class V2RecurringUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    category_id: Optional[int] = None
+    amount: Optional[float] = Field(default=None, gt=0)
+    end_date: Optional[date] = None
+    active: Optional[bool] = None
+
+
+class V2RecurringOut(ORMModel):
+    id: int
+    kind: RecurringKind
+    name: str
+    category_id: Optional[int]
+    amount: float
+    frequency: Frequency
+    start_date: date
+    next_due_date: date
+    end_date: Optional[date]
+    active: bool
+
+
+class V2IncomeIn(BaseModel):
+    entry_date: date
+    source: str = Field(min_length=1, max_length=120)
+    amount: float = Field(gt=0)
+    note: Optional[str] = Field(default=None, max_length=255)
+
+
+class V2IncomeUpdate(BaseModel):
+    entry_date: Optional[date] = None
+    source: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    amount: Optional[float] = Field(default=None, gt=0)
+    note: Optional[str] = Field(default=None, max_length=255)
+
+
+class V2IncomeOut(ORMModel):
+    id: int
+    entry_date: date
+    source: str
+    amount: float
+    note: Optional[str]
+    recurring: bool = False

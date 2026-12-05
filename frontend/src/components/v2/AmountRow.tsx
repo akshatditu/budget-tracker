@@ -50,6 +50,11 @@ export default function AmountRow({ category, row, amount, onChange, onCommit, o
                   : <span className={left < 0 ? "font-bold text-neg" : ""}>{left < 0 ? `${money(-left)} over the year` : `${money(left)} left of ${money(row.annual)}`}</span>
               : category.is_investment ? "Savings" : "Monthly"}
           </p>
+          {!!row?.recurring && (
+            <p className={`truncate text-[11px] font-semibold ${amount < row.recurring ? "text-warn" : "text-faint"}`}>
+              Includes {row.recurring_names.join(", ")} ({money(row.recurring)})
+            </p>
+          )}
         </div>
         <div className="flex items-center rounded-[var(--radiusXs)] border border-line px-2" style={{ background: "var(--bg)" }}>
           <span className="text-[13px] font-bold text-faint">₹</span>
