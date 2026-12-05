@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models import AnnualBudget, BudgetYear, Category, MonthlyBudget, Subcategory, User
+from app.models import V2_FIRST_YEAR, AnnualBudget, BudgetYear, Category, MonthlyBudget, Subcategory, User
 from app.schemas import YearCreate, YearOut
 from app.services.year_catalog import add_to_year
 
@@ -27,6 +27,16 @@ def create_year(payload: YearCreate, db: Session = Depends(get_db), user: User =
     ).first()
     if exists:
         raise HTTPException(409, f"Year {payload.year} already exists")
+
+    # v2 years (2027+) start empty on their own tables; v1 structure can't be carried in.
+    if payload.year >= V2_FIRST_YEAR:
+        if payload.copy_structure_from is not None:
+            raise HTTPException(400, f"{payload.year} uses the new budget, which starts fresh: nothing is copied from older years")
+        by = BudgetYear(user_id=user.id, year=payload.year, version=2)
+        db.add(by)
+        db.commit()
+        db.refresh(by)
+        return by
 
     # Guard rail: a year that has already started must be built from an existing year.
     # Only future years may start empty.

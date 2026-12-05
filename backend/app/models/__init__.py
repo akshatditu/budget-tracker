@@ -88,6 +88,9 @@ class BudgetYear(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     year: Mapped[int] = mapped_column(Integer)
+    # 1 = classic sections/sub-items app (2026 and earlier), 2 = flat-category v2 (2027+).
+    # Picks which tables, API (/api/v2) and screens serve this year.
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -328,4 +331,91 @@ class AssetHolding(Base):
     name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     amount: Mapped[float] = mapped_column(MONEY)
     as_of_date: Mapped[date] = mapped_column(Date, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+# ---------------------------------------------------------------------------
+# v2 (2027+): flat categories, Monthly/Yearly budgets, month gate, entries.
+# Separate tables so nothing a v2 year does can touch a v1 (2026) year.
+# ---------------------------------------------------------------------------
+
+V2_FIRST_YEAR = 2027
+
+
+class BudgetCategory(Base):
+    """A v2 category (Rent, Fuel, ...): the user's library, shared across v2 years.
+
+    `mode` = "monthly" (an amount per month) or "yearly" (an annual amount that months
+    draw from). `is_investment` keeps the retained-wealth rule: excluded from spent and
+    from the carry-forward pool."""
+
+    __tablename__ = "budget_categories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    icon: Mapped[str] = mapped_column(String(40))  # key into the frontend icon registry
+    color: Mapped[str] = mapped_column(String(20))  # key into the frontend colour palette
+    mode: Mapped[str] = mapped_column(String(10), default="monthly", server_default="monthly")
+    is_investment: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CategoryYearBudget(Base):
+    """Annual amount for a Yearly category in one v2 year (the pool months draw from)."""
+
+    __tablename__ = "category_year_budgets"
+    __table_args__ = (UniqueConstraint("budget_year_id", "category_id", name="uq_cat_year_budget"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    budget_year_id: Mapped[int] = mapped_column(ForeignKey("budget_years.id", ondelete="CASCADE"), index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("budget_categories.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[float] = mapped_column(MONEY)
+
+
+class CategoryMonthBudget(Base):
+    """A category's budget for one month of a v2 year."""
+
+    __tablename__ = "category_month_budgets"
+    __table_args__ = (
+        UniqueConstraint("budget_year_id", "category_id", "month", name="uq_cat_month_budget"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    budget_year_id: Mapped[int] = mapped_column(ForeignKey("budget_years.id", ondelete="CASCADE"), index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("budget_categories.id", ondelete="CASCADE"), index=True)
+    month: Mapped[int] = mapped_column(Integer)  # 1..12
+    amount: Mapped[float] = mapped_column(MONEY)
+
+
+class BudgetMonth(Base):
+    """A created month of a v2 year. Its existence is the gate that opens logging."""
+
+    __tablename__ = "budget_months"
+    __table_args__ = (UniqueConstraint("budget_year_id", "month", name="uq_budget_month"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    budget_year_id: Mapped[int] = mapped_column(ForeignKey("budget_years.id", ondelete="CASCADE"), index=True)
+    month: Mapped[int] = mapped_column(Integer)  # 1..12
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Entry(Base):
+    """The v2 ledger. Spent is always summed from entries. "Unplanned" is derived (no
+    CategoryMonthBudget for that category and month), never stored."""
+
+    __tablename__ = "entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    budget_year_id: Mapped[int] = mapped_column(ForeignKey("budget_years.id", ondelete="CASCADE"), index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("budget_categories.id", ondelete="CASCADE"), index=True)
+    entry_date: Mapped[date] = mapped_column(Date, index=True)
+    amount: Mapped[float] = mapped_column(MONEY)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

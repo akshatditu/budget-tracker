@@ -2,12 +2,37 @@ import { useEffect, useMemo, useState } from "react";
 import { useCategories, useCreateYear, useSubcategories, useYears } from "../api/hooks";
 import { errorDetail } from "../lib/api";
 import { sectionColor } from "../lib/format";
+import { V2_FIRST_YEAR } from "../types/api";
 import { Button, Field, Modal, Select } from "./ui";
 
 /** Create a budget year: carry over picked sections/items from an existing year (with their
  *  budgets), or start fresh with nothing. Either way, the new year's sections never show up
  *  in other years. The API only allows "start fresh" for years that haven't started yet. */
-export default function NewYearDialog({ year, onClose, onCreated }: {
+export default function NewYearDialog(props: { year: number; onClose: () => void; onCreated: (year: number) => void }) {
+  return props.year >= V2_FIRST_YEAR ? <NewV2YearDialog {...props} /> : <NewV1YearDialog {...props} />;
+}
+
+/** A v2 year (2027+) starts fresh on the new budget: nothing is carried over from older years. */
+function NewV2YearDialog({ year, onClose, onCreated }: { year: number; onClose: () => void; onCreated: (year: number) => void }) {
+  const createYear = useCreateYear();
+  return (
+    <Modal open onClose={onClose} title={`Create ${year} budget`}>
+      <p className="text-[13.5px] font-medium text-dim">
+        {year} uses the new budget: simple categories with monthly or yearly amounts. It starts fresh, and
+        older years stay exactly as they are.
+      </p>
+      {createYear.error && <p className="mt-3 text-[12.5px] font-semibold text-neg">{errorDetail(createYear.error)}</p>}
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button disabled={createYear.isPending} onClick={() => createYear.mutate({ year }, { onSuccess: () => onCreated(year) })}>
+          {createYear.isPending ? "Creating…" : `Create ${year}`}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function NewV1YearDialog({ year, onClose, onCreated }: {
   year: number; onClose: () => void; onCreated: (year: number) => void;
 }) {
   const { data: years = [] } = useYears();

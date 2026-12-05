@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import { AppProvider } from "./lib/AppContext";
+import { AppProvider, useApp } from "./lib/AppContext";
+import { useYears } from "./api/hooks";
 import { ThemeProvider } from "./lib/theme";
 import { useAuth, useAuthExpiryListener } from "./lib/auth";
 import type { User } from "./types/api";
@@ -17,6 +18,36 @@ import Income from "./pages/Income";
 import NetWorth from "./pages/NetWorth";
 import Recurring from "./pages/Recurring";
 import Settings from "./pages/Settings";
+import V2Home from "./pages/v2/V2Home";
+
+// 2026 and earlier keep the classic screens; a v2 year (2027+) gets the v2 screens.
+function YearRoutes() {
+  const { year } = useApp();
+  const { data: years } = useYears();
+  if (years?.find((y) => y.year === year)?.version === 2) {
+    return (
+      <Routes>
+        <Route path="/assets" element={<NetWorth />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="*" element={<V2Home />} />
+      </Routes>
+    );
+  }
+  return (
+    <Routes>
+      <Route path="/" element={<Dashboard />} />
+      <Route path="/month" element={<MonthView />} />
+      <Route path="/rollup" element={<AnnualRollup />} />
+      <Route path="/setup" element={<BudgetSetup />} />
+      <Route path="/transactions" element={<Transactions />} />
+      <Route path="/recurring" element={<Recurring />} />
+      <Route path="/subscriptions" element={<Navigate to="/dashboard/recurring" replace />} />
+      <Route path="/income" element={<Income />} />
+      <Route path="/assets" element={<NetWorth />} />
+      <Route path="/settings" element={<Settings />} />
+    </Routes>
+  );
+}
 
 // Mounted at /dashboard/*. First-run users build their sections before
 // entering the app; everyone else gets the full authenticated shell.
@@ -27,18 +58,7 @@ function DashboardApp({ user }: { user: User }) {
     <ThemeProvider>
       <AppProvider>
         <Layout>
-          <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/month" element={<MonthView />} />
-          <Route path="/rollup" element={<AnnualRollup />} />
-          <Route path="/setup" element={<BudgetSetup />} />
-          <Route path="/transactions" element={<Transactions />} />
-          <Route path="/recurring" element={<Recurring />} />
-          <Route path="/subscriptions" element={<Navigate to="/dashboard/recurring" replace />} />
-          <Route path="/income" element={<Income />} />
-          <Route path="/assets" element={<NetWorth />} />
-          <Route path="/settings" element={<Settings />} />
-          </Routes>
+          <YearRoutes />
         </Layout>
       </AppProvider>
     </ThemeProvider>

@@ -92,7 +92,12 @@ export interface UserUpdate {
 export interface Year {
   id: number;
   year: number;
+  /** 1 = classic sections app (2026 and earlier), 2 = flat-category v2 (2027+). */
+  version: 1 | 2;
 }
+
+/** First year that runs on v2 (flat categories). Mirrors backend `V2_FIRST_YEAR`. */
+export const V2_FIRST_YEAR = 2027;
 
 export interface YearCreate {
   year: number;
