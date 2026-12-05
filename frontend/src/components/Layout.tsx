@@ -15,6 +15,7 @@ import { MONTH_NAMES, MONTH_SHORT } from "../lib/format";
 import { startTour, tourSeenKey } from "../lib/tour";
 import { BudgetIQIcon } from "./Logo";
 import { useIsV2 } from "../lib/v2/useIsV2";
+import EntrySheet from "./v2/EntrySheet";
 
 interface NavItem {
   to: string;
@@ -40,6 +41,7 @@ const NAV: NavItem[] = [
 const NAV_V2: NavItem[] = [
   { to: "/dashboard", label: "Home", icon: LayoutDashboard, end: true },
   { to: "/dashboard/budget", label: "Budget", icon: Wallet },
+  { to: "/dashboard/activity", label: "Activity", icon: Receipt },
   { to: "/dashboard/categories", label: "Categories", icon: Shapes },
   { to: "/dashboard/assets", label: "Net Worth", icon: TrendingUp },
   { to: "/dashboard/settings", label: "Settings", icon: SettingsIcon },
@@ -83,8 +85,11 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
   const { data: years = [] } = useYears();
   const [newYear, setNewYear] = useState<number | null>(null); // year being created via the dialog
   const { pathname } = useLocation();
-  // The month nav only belongs on the Month view, where it's actionable.
-  const showMonth = pathname.startsWith("/dashboard/month");
+  const isV2 = useIsV2();
+  // The month nav only belongs on month-scoped screens, where it's actionable.
+  const showMonth =
+    pathname.startsWith("/dashboard/month") ||
+    (isV2 && ["/dashboard", "/dashboard/activity"].includes(pathname.replace(/\/$/, "")));
 
   // Fall back to the most recent existing year if the stored one is gone.
   useEffect(() => {
@@ -138,6 +143,7 @@ const SCREEN_TITLES: Record<string, string> = {
   "/dashboard/settings": "Settings",
   "/dashboard/categories": "Categories",
   "/dashboard/budget": "Budget",
+  "/dashboard/activity": "Activity",
 };
 
 /** Mobile header brand eyebrow + the current screen's title (the Month view shows the month). */
@@ -336,6 +342,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <BottomNav onMore={() => setDrawerOpen(true)} onAdd={() => setAddOpen(true)} />
       {!isV2 && <AddExpenseSheet open={addOpen} onClose={() => setAddOpen(false)} />}
+      {isV2 && addOpen && <EntrySheet onClose={() => setAddOpen(false)} />}
     </div>
   );
 }

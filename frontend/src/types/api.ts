@@ -634,3 +634,24 @@ export interface V2Year {
   months: V2YearMonth[];
   categories: V2YearCategory[];
 }
+
+export interface V2Entry {
+  id: number;
+  category_id: number;
+  entry_date: string;
+  amount: number;
+  note: string | null;
+  /** No budget for this category in the entry's month. */
+  unplanned: boolean;
+}
+
+export interface V2EntryCreate {
+  category_id: number;
+  entry_date: string;
+  amount: number;
+  note?: string | null;
+}
+
+export interface V2EntryUpdate extends Partial<V2EntryCreate> {
+  id: number;
+}

@@ -22,6 +22,7 @@ import V2Home from "./pages/v2/V2Home";
 import Categories from "./pages/v2/Categories";
 import Budget from "./pages/v2/Budget";
 import MonthBudget from "./pages/v2/MonthBudget";
+import Activity from "./pages/v2/Activity";
 
 // 2026 and earlier keep the classic screens; a v2 year (2027+) gets the v2 screens.
 function YearRoutes() {
@@ -31,6 +32,7 @@ function YearRoutes() {
         <Route path="/categories" element={<Categories />} />
         <Route path="/budget" element={<Budget />} />
         <Route path="/budget/:month" element={<MonthBudget />} />
+        <Route path="/activity" element={<Activity />} />
         <Route path="/assets" element={<NetWorth />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<V2Home />} />

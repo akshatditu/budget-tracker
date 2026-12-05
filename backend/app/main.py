@@ -19,6 +19,7 @@ from app.routers import (
     transactions,
     v2_budget,
     v2_categories,
+    v2_entries,
     views,
     years,
 )
@@ -59,6 +60,7 @@ app.include_router(assets.router)
 app.include_router(views.router)
 app.include_router(v2_categories.router)
 app.include_router(v2_budget.router)
+app.include_router(v2_entries.router)
 
 
 # Serve the built SPA same-origin (only when a production build is present, so

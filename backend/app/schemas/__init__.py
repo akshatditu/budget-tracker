@@ -387,3 +387,26 @@ class V2YearOut(BaseModel):
     year: int
     months: list[V2YearMonth]
     categories: list[V2YearCategory]
+
+
+class V2EntryIn(BaseModel):
+    category_id: int
+    entry_date: date
+    amount: float = Field(gt=0)
+    note: Optional[str] = Field(default=None, max_length=255)
+
+
+class V2EntryUpdate(BaseModel):
+    category_id: Optional[int] = None
+    entry_date: Optional[date] = None
+    amount: Optional[float] = Field(default=None, gt=0)
+    note: Optional[str] = Field(default=None, max_length=255)
+
+
+class V2EntryOut(BaseModel):
+    id: int
+    category_id: int
+    entry_date: date
+    amount: float
+    note: Optional[str]
+    unplanned: bool  # no budget for this category in the entry's month
