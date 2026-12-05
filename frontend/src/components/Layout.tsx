@@ -42,6 +42,7 @@ const NAV_V2: NavItem[] = [
   { to: "/dashboard", label: "Home", icon: LayoutDashboard, end: true },
   { to: "/dashboard/budget", label: "Budget", icon: Wallet },
   { to: "/dashboard/activity", label: "Activity", icon: Receipt },
+  { to: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/dashboard/categories", label: "Categories", icon: Shapes },
   { to: "/dashboard/recurring", label: "Recurring", icon: Repeat },
   { to: "/dashboard/income", label: "Income", icon: Banknote },
@@ -91,7 +92,7 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
   // The month nav only belongs on month-scoped screens, where it's actionable.
   const showMonth =
     pathname.startsWith("/dashboard/month") ||
-    (isV2 && ["/dashboard", "/dashboard/activity"].includes(pathname.replace(/\/$/, "")));
+    (isV2 && ["/dashboard", "/dashboard/activity", "/dashboard/analytics"].includes(pathname.replace(/\/$/, "")));
 
   // Each new session opens on the v2 year (the current year once it's v2, else the
   // next one, i.e. 2027 from now on); older years stay one tap away.
@@ -157,6 +158,7 @@ const SCREEN_TITLES: Record<string, string> = {
   "/dashboard/budget": "Budget",
   "/dashboard/activity": "Activity",
   "/dashboard/recurring": "Recurring",
+  "/dashboard/analytics": "Analytics",
 };
 
 /** Mobile header brand eyebrow + the current screen's title (the Month view shows the month). */

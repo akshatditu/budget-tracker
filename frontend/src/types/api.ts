@@ -631,6 +631,9 @@ export interface V2YearCategory {
   allocated: number;
   spent: number;
   pool: number | null;
+  /** Jan..Dec */
+  budget_by_month: number[];
+  spent_by_month: number[];
 }
 
 export interface V2Year {

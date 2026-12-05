@@ -384,6 +384,8 @@ class V2YearCategory(BaseModel):
     allocated: float
     spent: float
     pool: Optional[float]
+    budget_by_month: list[float]  # Jan..Dec
+    spent_by_month: list[float]  # Jan..Dec
 
 
 class V2YearOut(BaseModel):

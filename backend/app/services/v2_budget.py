@@ -115,5 +115,7 @@ def year_view(db: Session, by: BudgetYear, today: date | None = None) -> dict:
             "allocated": sum(a for (c, _), a in alloc.items() if c == cat.id),
             "spent": sum(s for (c, _), s in spent.items() if c == cat.id),
             "pool": pool["pool"] if pool else None,
+            "budget_by_month": [alloc.get((cat.id, m), 0.0) for m in range(1, 13)],
+            "spent_by_month": [spent.get((cat.id, m), 0.0) for m in range(1, 13)],
         })
     return {"year": by.year, "months": months, "categories": categories}

@@ -77,6 +77,9 @@ def test_year_view_separates_investments(client):
     mar = yv["months"][2]
     assert (mar["created"], mar["budget"], mar["spent"], mar["invested"]) == (True, 25000, 25000, 10000)
     assert yv["months"][0]["created"] is False
+    rent_stats = next(c for c in yv["categories"] if c["category_id"] == rent["id"])
+    assert rent_stats["budget_by_month"][2] == 25000 and rent_stats["spent_by_month"][2] == 25000
+    assert sum(rent_stats["spent_by_month"]) == 25000
 
 
 def test_classic_year_is_rejected(client):
