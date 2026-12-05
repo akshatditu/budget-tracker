@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronRight, Plus, X } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useV2BudgetMutations, useV2Categories, useV2Year } from "../../api/hooks";
 import { errorDetail } from "../../lib/api";
 import { useApp } from "../../lib/AppContext";
 import { money, MONTH_NAMES } from "../../lib/format";
 import type { BudgetCategory, V2Year } from "../../types/api";
-import { Button, Card, EditableNumber, ProgressBar, Sheet } from "../../components/ui";
+import { Button, Card, ProgressBar, Sheet } from "../../components/ui";
+import AmountSheet from "../../components/v2/AmountSheet";
+import BudgetCard from "../../components/v2/BudgetCard";
 import CategoryTile from "../../components/v2/CategoryTile";
 
 type Tab = "monthly" | "annual";
@@ -82,6 +84,7 @@ function Annual({ yv, year }: { yv: V2Year; year: number }) {
   const { data: categories = [] } = useV2Categories();
   const { setAnnual } = useV2BudgetMutations(year);
   const [picking, setPicking] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
 
   const byId = new Map(categories.map((c) => [c.id, c]));
   const planned = yv.categories.filter((s) => s.annual != null && byId.has(s.category_id));
@@ -89,6 +92,8 @@ function Annual({ yv, year }: { yv: V2Year; year: number }) {
   const available = categories.filter((c) => !plannedIds.has(c.id));
   const total = planned.reduce((t, s) => t + (s.annual ?? 0), 0);
   const spent = planned.reduce((t, s) => t + s.spent, 0);
+  const editCat = editing != null ? byId.get(editing) : undefined;
+  const editStats = planned.find((s) => s.category_id === editing);
 
   return (
     <div className="space-y-4">
@@ -119,44 +124,42 @@ function Annual({ yv, year }: { yv: V2Year; year: number }) {
             <Button className="mt-3" onClick={() => setPicking(true)}>Add categories</Button>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="grid gap-2.5 md:grid-cols-2">
             {planned.map((s) => {
               const c = byId.get(s.category_id)!;
               return (
-                <div key={c.id} className="flex items-center gap-3">
-                  <CategoryTile icon={c.icon} color={c.color} size={38} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-bold">{c.name}</p>
-                    <p className="text-[11.5px] font-medium text-dim">
-                      {!s.annual ? (
-                        s.allocated > 0 ? `Set the amount · ${money(s.allocated)} already in months` : "Set the amount for the year"
-                      ) : (
-                        <>
-                          {money(s.spent)} spent ·{" "}
-                          <span className={s.pool! < 0 ? "font-bold text-neg" : ""}>
-                            {s.pool! < 0 ? `${money(-s.pool!)} over` : `${money(s.pool)} left to plan`}
-                          </span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  <div className="w-[110px] rounded-[var(--radiusXs)] border border-line px-2 py-1" style={{ background: "var(--bg)" }}>
-                    <EditableNumber value={s.annual ?? 0} onCommit={(v) => setAnnual.mutate({ categoryId: c.id, amount: v })} />
-                  </div>
-                  <button
-                    aria-label={`Remove ${c.name} from the annual budget`}
-                    onClick={() => setAnnual.mutate({ categoryId: c.id, amount: null })}
-                    className="grid h-7 w-7 place-items-center rounded-full text-faint hover:bg-surface2 hover:text-ink"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
+                <BudgetCard
+                  key={c.id}
+                  category={c}
+                  amount={s.annual ?? 0}
+                  spent={s.spent}
+                  left={s.pool ?? 0}
+                  leftLabel="left to plan"
+                  note={!s.annual ? (s.allocated > 0 ? `Set the amount · ${money(s.allocated)} already in months` : "Set the amount for the year") : null}
+                  onEdit={() => setEditing(c.id)}
+                />
               );
             })}
           </div>
         )}
       </Card>
 
+      {editCat && editStats && (
+        <AmountSheet
+          category={editCat}
+          title="Annual budget"
+          initial={editStats.annual ?? 0}
+          slider={false}
+          hint={(a) => {
+            // Months use their budget, or their spend where it went over.
+            const used = (editStats.annual ?? 0) - (editStats.pool ?? 0);
+            return used > 0 ? `${money(used)} is already used by months, so ${money(a - used)} is left to plan.` : "Months can then take a part of this amount.";
+          }}
+          onSave={(v) => v !== editStats.annual && setAnnual.mutate({ categoryId: editCat.id, amount: v })}
+          onRemove={() => setAnnual.mutate({ categoryId: editCat.id, amount: null })}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {picking && <PickCategories year={year} categories={available} onClose={() => setPicking(false)} />}
     </div>
   );
