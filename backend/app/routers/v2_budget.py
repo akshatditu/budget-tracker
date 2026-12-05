@@ -1,4 +1,4 @@
-"""v2 (2027+) budgets: annual amounts for Yearly categories, creating a month from a
+"""v2 (2027+) budgets: the annual budget (picked categories and their amounts), creating a month from a
 draft, and editing a created month's amounts."""
 from datetime import date
 
@@ -11,11 +11,13 @@ from app.core.deps import get_current_user, get_year_or_404
 from app.models import BudgetCategory, BudgetMonth, BudgetYear, CategoryMonthBudget, CategoryYearBudget, User
 from app.schemas import (
     V2AmountIn,
+    V2AnnualAdd,
     V2MonthCreate,
     V2MonthOut,
     V2YearOut,
 )
 from app.services.v2_budget import created_months, month_view, year_view
+from app.services.v2_defaults import ensure_default_categories
 
 router = APIRouter(prefix="/api/v2/years/{year}", tags=["v2"])
 Month = Path(ge=1, le=12)
@@ -25,6 +27,7 @@ def v2_year(year: int, db: Session, user: User) -> BudgetYear:
     by = get_year_or_404(year, db, user)
     if by.version != 2:
         raise HTTPException(400, f"{year} uses the classic budget")
+    ensure_default_categories(db, user)
     return by
 
 
@@ -44,8 +47,6 @@ def get_year_budget(year: int, db: Session = Depends(get_db), user: User = Depen
 def set_annual(year: int, category_id: int, payload: V2AmountIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     by = v2_year(year, db, user)
     cat = _own_category(db, user, category_id)
-    if cat.mode != "yearly":
-        raise HTTPException(400, f"{cat.name} is a Monthly category, so it has no annual amount")
     row = db.scalars(select(CategoryYearBudget).where(
         CategoryYearBudget.budget_year_id == by.id, CategoryYearBudget.category_id == cat.id
     )).first()
@@ -56,6 +57,22 @@ def set_annual(year: int, category_id: int, payload: V2AmountIn, db: Session = D
         row.amount = payload.amount
     else:
         db.add(CategoryYearBudget(user_id=user.id, budget_year_id=by.id, category_id=cat.id, amount=payload.amount))
+    db.commit()
+    return year_view(db, by)
+
+
+@router.post("/annual", response_model=V2YearOut)
+def add_to_annual(year: int, payload: V2AnnualAdd, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Add picked categories to the year's annual budget at 0, ready for amounts.
+    Ones already in it are left as they are."""
+    by = v2_year(year, db, user)
+    have = set(db.scalars(select(CategoryYearBudget.category_id).where(CategoryYearBudget.budget_year_id == by.id)))
+    for cid in dict.fromkeys(payload.category_ids):
+        cat = _own_category(db, user, cid)
+        if cat.archived_at is not None:
+            raise HTTPException(400, f"{cat.name} is archived")
+        if cat.id not in have:
+            db.add(CategoryYearBudget(user_id=user.id, budget_year_id=by.id, category_id=cat.id, amount=0))
     db.commit()
     return year_view(db, by)
 

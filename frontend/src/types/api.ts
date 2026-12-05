@@ -563,8 +563,6 @@ export interface Dashboard {
 }
 
 // ---- v2 (2027+): flat categories ----
-export type CategoryMode = "monthly" | "yearly";
-
 export interface BudgetCategory {
   id: number;
   name: string;
@@ -572,7 +570,6 @@ export interface BudgetCategory {
   icon: string;
   /** Key into lib/v2/colors. */
   color: string;
-  mode: CategoryMode;
   is_investment: boolean;
   sort_order: number;
   archived: boolean;
@@ -582,7 +579,6 @@ export interface BudgetCategoryCreate {
   name: string;
   icon: string;
   color: string;
-  mode?: CategoryMode;
   is_investment?: boolean;
 }
 
@@ -597,7 +593,7 @@ export interface V2MonthRow {
   /** null = not budgeted this month. */
   amount: number | null;
   spent: number;
-  /** Yearly categories with an annual amount; otherwise null. */
+  /** Set when the category is in the annual budget; otherwise null. */
   annual: number | null;
   /** Annual amount left to allocate (negative = over annual). */
   pool: number | null;

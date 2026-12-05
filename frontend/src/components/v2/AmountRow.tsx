@@ -6,8 +6,8 @@ import CategoryTile from "./CategoryTile";
 
 const roundUp = (n: number, step: number) => Math.ceil(n / step) * step;
 
-/** One category's amount for a month: input + slider. Yearly categories cap the slider at
- *  what's left of the annual amount and show the pool after this amount. `onCommit` fires
+/** One category's amount for a month: input + slider. Categories in the annual budget cap the
+ *  slider at what's left of the annual amount and show the pool after this amount. `onCommit` fires
  *  when the user lets go of the slider or leaves the input. */
 export default function AmountRow({ category, row, amount, onChange, onCommit, onRemove }: {
   category: BudgetCategory;
@@ -19,7 +19,7 @@ export default function AmountRow({ category, row, amount, onChange, onCommit, o
 }) {
   const spent = row?.spent ?? 0;
   const capped = row?.slider_max != null;
-  // Uncapped (Monthly) sliders get a stable range from the starting amount.
+  // Uncapped sliders (not in the annual budget) get a stable range from the starting amount.
   const [freeMax, setFreeMax] = useState(() => roundUp(Math.max(amount * 2, 10000), 1000));
   const max = capped ? Math.max(row!.slider_max!, amount) : Math.max(freeMax, amount);
   const step = max > 50000 ? 500 : 100;
@@ -42,13 +42,11 @@ export default function AmountRow({ category, row, amount, onChange, onCommit, o
           <p className="truncate text-[14px] font-bold">{category.name}</p>
           <p className="text-[11.5px] font-medium text-dim">
             {spent > 0 && <span className={spent > amount ? "font-bold text-neg" : ""}>{money(spent)} spent · </span>}
-            {category.mode === "yearly"
-              ? row?.annual == null
-                ? "Yearly · no annual amount set"
-                : left == null
+            {row?.annual != null
+              ? left == null
                   ? `${money(row.pool)} left of ${money(row.annual)}`
                   : <span className={left < 0 ? "font-bold text-neg" : ""}>{left < 0 ? `${money(-left)} over the year` : `${money(left)} left of ${money(row.annual)}`}</span>
-              : category.is_investment ? "Savings" : "Monthly"}
+              : category.is_investment ? "Savings" : "Not in annual budget"}
           </p>
           {!!row?.recurring && (
             <p className={`truncate text-[11px] font-semibold ${amount < row.recurring ? "text-warn" : "text-faint"}`}>

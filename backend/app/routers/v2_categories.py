@@ -1,4 +1,4 @@
-"""v2 (2027+) category library: name, icon, colour, Monthly/Yearly mode, investment flag.
+"""v2 (2027+) category library: name, icon, colour, investment flag.
 Categories belong to the user, not to a year; a year uses a category by budgeting it."""
 from datetime import datetime, timezone
 
@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models import BudgetCategory, CategoryMonthBudget, CategoryYearBudget, Entry, User
 from app.schemas import BudgetCategoryCreate, BudgetCategoryOut, BudgetCategoryUpdate
+from app.services.v2_defaults import ensure_default_categories
 
 router = APIRouter(prefix="/api/v2/categories", tags=["v2"])
 
@@ -34,6 +35,7 @@ def _name_taken(db: Session, user: User, name: str, exclude_id: int | None = Non
 
 @router.get("", response_model=list[BudgetCategoryOut])
 def list_categories(include_archived: bool = False, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    ensure_default_categories(db, user)
     q = select(BudgetCategory).where(BudgetCategory.user_id == user.id)
     if not include_archived:
         q = q.where(BudgetCategory.archived_at.is_(None))

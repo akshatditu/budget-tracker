@@ -42,6 +42,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # NULL until the user finishes the onboarding wizard; gates the first-run flow.
     onboarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # True once the default v2 categories were created, so deleting them doesn't re-seed.
+    v2_defaults_seeded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     @property
     def onboarded(self) -> bool:
@@ -345,9 +347,9 @@ V2_FIRST_YEAR = 2027
 class BudgetCategory(Base):
     """A v2 category (Rent, Fuel, ...): the user's library, shared across v2 years.
 
-    `mode` = "monthly" (an amount per month) or "yearly" (an annual amount that months
-    draw from). `is_investment` keeps the retained-wealth rule: excluded from spent and
-    from the carry-forward pool."""
+    A category is just a category: any of them can get an annual amount for a year
+    (months then draw from it) and/or amounts per month. `is_investment` keeps the
+    retained-wealth rule: excluded from spent and from the carry-forward pool."""
 
     __tablename__ = "budget_categories"
 
@@ -356,7 +358,6 @@ class BudgetCategory(Base):
     name: Mapped[str] = mapped_column(String(80))
     icon: Mapped[str] = mapped_column(String(40))  # key into the frontend icon registry
     color: Mapped[str] = mapped_column(String(20))  # key into the frontend colour palette
-    mode: Mapped[str] = mapped_column(String(10), default="monthly", server_default="monthly")
     is_investment: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -368,7 +369,7 @@ class BudgetCategory(Base):
 
 
 class CategoryYearBudget(Base):
-    """Annual amount for a Yearly category in one v2 year (the pool months draw from)."""
+    """A category's annual amount in one v2 year (the pool its months draw from)."""
 
     __tablename__ = "category_year_budgets"
     __table_args__ = (UniqueConstraint("budget_year_id", "category_id", name="uq_cat_year_budget"),)
