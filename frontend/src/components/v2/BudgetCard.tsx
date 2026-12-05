@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { money } from "../../lib/format";
 import type { BudgetCategory } from "../../types/api";
 import CategoryTile from "./CategoryTile";
+import SavingsBadge from "./SavingsBadge";
 
 /** A category's budget as a card: name, amount and an edit button, then a line with
  *  what's spent and left. `left` defaults to amount − spent; `note` adds a third line.
@@ -28,7 +29,10 @@ export default function BudgetCard({ category, amount, spent, left, leftLabel = 
     >
       <div className="flex w-full items-center gap-3">
         <CategoryTile icon={category.icon} color={category.color} size={38} />
-        <p className="min-w-0 flex-1 truncate text-[14px] font-bold">{category.name}</p>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <p className="min-w-0 truncate text-[14px] font-bold">{category.name}</p>
+          {category.is_investment && <SavingsBadge />}
+        </div>
         <span className="num shrink-0 text-[16px] font-extrabold">{money(amount)}</span>
         <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface2 text-dim">
           <Pencil size={13} />
@@ -45,10 +49,10 @@ export default function BudgetCard({ category, amount, spent, left, leftLabel = 
         )}
       </div>
       <p className="mt-2 text-[12px] font-medium text-dim">
-        <span className={spent > amount && left === undefined ? "font-bold text-neg" : ""}>{money(spent)} spent</span>
+        <span className={spent > amount && left === undefined ? "font-bold text-neg" : ""}>{money(spent)} {category.is_investment ? "saved" : "spent"}</span>
         {" · "}
         <span className={remaining < 0 ? "font-bold text-neg" : ""}>
-          {remaining < 0 ? `${money(-remaining)} over` : `${money(remaining)} ${leftLabel}`}
+          {remaining < 0 ? `${money(-remaining)} over` : `${money(remaining)} ${category.is_investment && leftLabel === "left" ? "to go" : leftLabel}`}
         </span>
       </p>
       {note && <p className="mt-0.5 truncate text-[11.5px] font-semibold text-faint">{note}</p>}

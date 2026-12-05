@@ -9,6 +9,7 @@ import type { BudgetCategory, V2MonthRow } from "../../types/api";
 import { Button, Select } from "../../components/ui";
 import AmountSheet from "../../components/v2/AmountSheet";
 import BudgetCard from "../../components/v2/BudgetCard";
+import SavingsBadge from "../../components/v2/SavingsBadge";
 import CategoryPicker from "../../components/v2/CategoryPicker";
 import CategoryTile from "../../components/v2/CategoryTile";
 
@@ -117,14 +118,31 @@ export default function MonthBudget() {
     const unplanned = view.rows.filter((r) => r.amount == null && r.spent > 0 && byId.has(r.category_id));
     const total = budgeted.filter((r) => !byId.get(r.category_id)!.is_investment).reduce((a, r) => a + r.amount!, 0);
     const spent = view.rows.filter((r) => byId.get(r.category_id) && !byId.get(r.category_id)!.is_investment).reduce((a, r) => a + r.spent, 0);
+    const isSaving = (id: number) => !!byId.get(id)?.is_investment;
+    const savingsPlan = budgeted.filter((r) => isSaving(r.category_id)).reduce((a, r) => a + r.amount!, 0);
+    const saved = view.rows.filter((r) => isSaving(r.category_id)).reduce((a, r) => a + r.spent, 0);
+    const hasSavings = categories.some((c) => c.is_investment);
     const notIn = categories.filter((c) => !budgeted.some((r) => r.category_id === c.id));
     const save = (categoryId: number, amount: number | null) => setMonthAmount.mutate({ month, categoryId, amount });
     return (
       <div className="space-y-3 pb-6">
         {header}
-        <div className="rounded-[var(--radius)] border border-line bg-surface p-4">
-          <p className="text-[12px] font-bold uppercase tracking-wide text-faint">Spent of budget</p>
-          <p className="num mt-1 text-[24px] font-extrabold">{money(spent)} <span className="text-[15px] text-dim">/ {money(total)}</span></p>
+        <div className={`grid gap-2.5 ${hasSavings ? "grid-cols-2" : ""}`}>
+          <div className="rounded-[var(--radius)] border border-line bg-surface p-4">
+            <p className="flex h-6 items-center text-[12px] font-bold uppercase tracking-wide text-faint">Spent of budget</p>
+            <p className="num mt-1 text-[20px] font-extrabold sm:text-[24px]">{money(spent)}</p>
+            <p className="num text-[13px] font-bold text-dim">of {money(total)}</p>
+          </div>
+          {hasSavings && (
+            <div className="rounded-[var(--radius)] border border-line bg-surface p-4">
+              <div className="flex h-6 items-center justify-between gap-2">
+                <p className="text-[12px] font-bold uppercase tracking-wide text-faint">Saved of plan</p>
+                <SavingsBadge />
+              </div>
+              <p className="num mt-1 text-[20px] font-extrabold text-pos sm:text-[24px]">{money(saved)}</p>
+              <p className="num text-[13px] font-bold text-dim">of {money(savingsPlan)}</p>
+            </div>
+          )}
         </div>
         <div className="grid gap-2.5 md:grid-cols-2">
           {budgeted.map((r) => (
@@ -240,7 +258,7 @@ function MonthCard({ category, row, amount, onSave, onRemove }: {
   onSave: (amount: number) => void; onRemove: () => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const note = monthNotes(row).join(amount) || (category.is_investment ? "Savings" : null);
+  const note = monthNotes(row).join(amount) || null;
   return (
     <>
       <BudgetCard category={category} amount={amount} spent={row?.spent ?? 0} note={note} onEdit={() => setEditing(true)} onRemove={onRemove} />
