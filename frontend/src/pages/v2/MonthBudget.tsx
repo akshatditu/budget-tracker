@@ -1,0 +1,191 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ChevronLeft, Copy, Plus, Sparkles } from "lucide-react";
+import { useV2BudgetMutations, useV2Categories, useV2Month, useV2Year } from "../../api/hooks";
+import { useApp } from "../../lib/AppContext";
+import { errorDetail } from "../../lib/api";
+import { money, MONTH_NAMES } from "../../lib/format";
+import type { BudgetCategory, V2MonthRow } from "../../types/api";
+import { Button, Select } from "../../components/ui";
+import AmountRow from "../../components/v2/AmountRow";
+import CategoryPicker from "../../components/v2/CategoryPicker";
+import CategoryTile from "../../components/v2/CategoryTile";
+
+type Draft = { category_id: number; amount: number }[];
+
+const draftKey = (year: number, month: number) => `bt.v2draft.${year}.${month}`;
+const loadDraft = (year: number, month: number): Draft | null => {
+  try {
+    return JSON.parse(localStorage.getItem(draftKey(year, month)) ?? "null");
+  } catch {
+    return null;
+  }
+};
+
+/** Not created yet: start a draft by copying a created month, or blank. */
+function StartDraft({ month, onStart }: { month: number; onStart: (copyFrom: number | null) => void }) {
+  const { year } = useApp();
+  const { data: yv } = useV2Year(year);
+  const created = (yv?.months ?? []).filter((m) => m.created).map((m) => m.month);
+  const [source, setSource] = useState<number | undefined>();
+  useEffect(() => {
+    if (source === undefined && created.length) setSource(created.filter((m) => m < month).pop() ?? created[created.length - 1]);
+  }, [created, month, source]);
+
+  return (
+    <div className="rounded-[var(--radius)] border border-line bg-surface p-5 text-center">
+      <Sparkles size={28} className="mx-auto text-faint" />
+      <p className="mt-2 text-[16px] font-extrabold">Plan {MONTH_NAMES[month - 1]}</p>
+      <p className="mx-auto mt-1 max-w-xs text-[12.5px] font-medium text-dim">
+        Set what each category gets this month. You can log spending once it's created.
+      </p>
+      {created.length > 0 && (
+        <div className="mx-auto mt-4 flex max-w-xs gap-2">
+          <Select value={source} onChange={(e) => setSource(Number(e.target.value))} aria-label="Copy from month">
+            {created.map((m) => <option key={m} value={m}>{MONTH_NAMES[m - 1]}</option>)}
+          </Select>
+          <Button className="shrink-0" onClick={() => onStart(source ?? null)}><Copy size={15} /> Copy</Button>
+        </div>
+      )}
+      <Button variant={created.length ? "ghost" : "primary"} className="mx-auto mt-3" onClick={() => onStart(null)}>
+        Start blank
+      </Button>
+    </div>
+  );
+}
+
+export default function MonthBudget() {
+  const { year } = useApp();
+  const month = Number(useParams().month);
+  const { data: view } = useV2Month(year, month);
+  const { data: categories = [] } = useV2Categories();
+  const { createMonth, setMonthAmount } = useV2BudgetMutations(year);
+  const [picking, setPicking] = useState(false);
+
+  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const rowOf = (id: number): V2MonthRow | undefined => view?.rows.find((r) => r.category_id === id);
+
+  // ---- draft (month not created yet), kept in localStorage until Create ----
+  const [draft, setDraft] = useState<Draft | null>(() => loadDraft(year, month));
+  useEffect(() => setDraft(loadDraft(year, month)), [year, month]);
+  useEffect(() => {
+    if (draft) localStorage.setItem(draftKey(year, month), JSON.stringify(draft));
+  }, [draft, year, month]);
+  const [copyFrom, setCopyFrom] = useState<number | null | undefined>(undefined);
+  const { data: source } = useV2Month(year, copyFrom ?? 0, !!copyFrom);
+  useEffect(() => {
+    if (copyFrom === null) setDraft([]);
+    else if (copyFrom && source) {
+      setDraft(source.rows.filter((r) => r.amount != null && byId.has(r.category_id)).map((r) => ({ category_id: r.category_id, amount: r.amount! })));
+    }
+    if (copyFrom === null || source) setCopyFrom(undefined);
+  }, [copyFrom, source, byId]);
+
+  const create = () =>
+    createMonth.mutate(
+      { month, rows: draft ?? [] },
+      { onSuccess: () => { localStorage.removeItem(draftKey(year, month)); setDraft(null); } }
+    );
+
+  if (!view) return null;
+  const title = `${MONTH_NAMES[month - 1]} ${year}`;
+  const header = (
+    <div className="flex items-center gap-2">
+      <Link to="/dashboard/budget" className="grid h-8 w-8 place-items-center rounded-full bg-surface2 text-dim"><ChevronLeft size={17} /></Link>
+      <h2 className="text-[18px] font-extrabold tracking-tight">{title}</h2>
+    </div>
+  );
+
+  // ---------------- created month: edit in place ----------------
+  if (view.created) {
+    const budgeted = view.rows.filter((r) => r.amount != null && byId.has(r.category_id));
+    const unplanned = view.rows.filter((r) => r.amount == null && r.spent > 0 && byId.has(r.category_id));
+    const total = budgeted.filter((r) => !byId.get(r.category_id)!.is_investment).reduce((a, r) => a + r.amount!, 0);
+    const spent = view.rows.filter((r) => byId.get(r.category_id) && !byId.get(r.category_id)!.is_investment).reduce((a, r) => a + r.spent, 0);
+    const notIn = categories.filter((c) => !budgeted.some((r) => r.category_id === c.id));
+    const save = (categoryId: number, amount: number | null) => setMonthAmount.mutate({ month, categoryId, amount });
+    return (
+      <div className="space-y-3 pb-6">
+        {header}
+        <div className="rounded-[var(--radius)] border border-line bg-surface p-4">
+          <p className="text-[12px] font-bold uppercase tracking-wide text-faint">Spent of budget</p>
+          <p className="num mt-1 text-[24px] font-extrabold">{money(spent)} <span className="text-[15px] text-dim">/ {money(total)}</span></p>
+        </div>
+        {budgeted.map((r) => (
+          <CreatedRow key={r.category_id} category={byId.get(r.category_id)!} row={r} onSave={(a) => save(r.category_id, a)} onRemove={() => save(r.category_id, null)} />
+        ))}
+        {unplanned.length > 0 && (
+          <div className="rounded-[var(--radiusSm)] border border-dashed border-line p-3.5">
+            <p className="text-[12px] font-extrabold uppercase tracking-wide text-warn">Unplanned</p>
+            {unplanned.map((r) => {
+              const c = byId.get(r.category_id)!;
+              return (
+                <div key={r.category_id} className="mt-2.5 flex items-center gap-3">
+                  <CategoryTile icon={c.icon} color={c.color} size={32} />
+                  <span className="flex-1 text-[13.5px] font-bold">{c.name}</span>
+                  <span className="num text-[13px] font-bold text-neg">{money(r.spent)}</span>
+                  <Button variant="outline" className="!px-2.5 !py-1 text-[12px]" onClick={() => save(c.id, Math.ceil(r.spent))}>Budget it</Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <Button variant="outline" className="w-full justify-center" onClick={() => setPicking(true)}><Plus size={15} /> Add category</Button>
+        {setMonthAmount.error && <p className="text-[12.5px] font-semibold text-neg">{errorDetail(setMonthAmount.error)}</p>}
+        {picking && <CategoryPicker categories={notIn} onClose={() => setPicking(false)} onPick={(c) => { setPicking(false); save(c.id, 0); }} />}
+      </div>
+    );
+  }
+
+  // ---------------- not created: start or edit the draft ----------------
+  if (!draft) return <div className="space-y-3">{header}<StartDraft month={month} onStart={setCopyFrom} /></div>;
+
+  const total = draft.filter((d) => !byId.get(d.category_id)?.is_investment).reduce((a, d) => a + d.amount, 0);
+  const notIn = categories.filter((c) => !draft.some((d) => d.category_id === c.id));
+  const setAmount = (id: number, amount: number) => setDraft((d) => d!.map((x) => (x.category_id === id ? { ...x, amount } : x)));
+  const add = (c: BudgetCategory) => { setPicking(false); setDraft((d) => [...d!, { category_id: c.id, amount: 0 }]); };
+
+  return (
+    <div className="space-y-3 pb-28">
+      {header}
+      <p className="text-[12.5px] font-medium text-dim">Draft. Adjust the amounts, add or remove categories, then create the month.</p>
+      {draft.map((d) => {
+        const c = byId.get(d.category_id);
+        return c && (
+          <AmountRow key={d.category_id} category={c} row={rowOf(c.id)} amount={d.amount}
+            onChange={(a) => setAmount(c.id, a)}
+            onRemove={() => setDraft((x) => x!.filter((y) => y.category_id !== c.id))} />
+        );
+      })}
+      <Button variant="outline" className="w-full justify-center" onClick={() => setPicking(true)}><Plus size={15} /> Add category</Button>
+      <button className="w-full text-center text-[12.5px] font-bold text-dim underline" onClick={() => { localStorage.removeItem(draftKey(year, month)); setDraft(null); }}>
+        Discard draft
+      </button>
+      <div className="fixed inset-x-0 bottom-[84px] z-20 px-4 lg:static lg:px-0">
+        <div className="mx-auto flex max-w-xl items-center gap-3 rounded-[var(--radius)] border border-line bg-surface px-4 py-3 shadow-[var(--shadow)]">
+          <div className="flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-faint">Month budget</p>
+            <p className="num text-[18px] font-extrabold">{money(total)}</p>
+          </div>
+          <Button disabled={createMonth.isPending} onClick={create}>
+            {createMonth.isPending ? "Creating…" : `Create ${MONTH_NAMES[month - 1]}`}
+          </Button>
+        </div>
+        {createMonth.error && <p className="mx-auto mt-1 max-w-xl text-[12.5px] font-semibold text-neg">{errorDetail(createMonth.error)}</p>}
+      </div>
+      {picking && <CategoryPicker categories={notIn} onClose={() => setPicking(false)} onPick={add} />}
+    </div>
+  );
+}
+
+/** A created month's row: local amount while dragging, saved on release/blur. */
+function CreatedRow({ category, row, onSave, onRemove }: {
+  category: BudgetCategory; row: V2MonthRow; onSave: (amount: number) => void; onRemove: () => void;
+}) {
+  const [amount, setAmount] = useState(row.amount ?? 0);
+  useEffect(() => setAmount(row.amount ?? 0), [row.amount]);
+  return (
+    <AmountRow category={category} row={row} amount={amount} onChange={setAmount}
+      onCommit={(a) => a !== row.amount && onSave(a)} onRemove={onRemove} />
+  );
+}

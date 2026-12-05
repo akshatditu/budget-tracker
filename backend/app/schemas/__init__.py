@@ -336,3 +336,54 @@ class BudgetCategoryUpdate(BaseModel):
     is_investment: Optional[bool] = None
     sort_order: Optional[int] = None
     archived: Optional[bool] = None  # false restores an archived category
+
+
+class V2AmountIn(BaseModel):
+    amount: Optional[float] = Field(default=None, ge=0)  # null removes it
+
+
+class V2MonthRowIn(BaseModel):
+    category_id: int
+    amount: float = Field(ge=0)
+
+
+class V2MonthCreate(BaseModel):
+    rows: list[V2MonthRowIn]
+
+
+class V2MonthRow(BaseModel):
+    category_id: int
+    amount: Optional[float]  # null = not budgeted this month
+    spent: float
+    annual: Optional[float]  # Yearly categories with an annual amount
+    pool: Optional[float]  # annual left to allocate (can be negative)
+    slider_max: Optional[float]  # largest amount that keeps the pool >= 0 (null = no cap)
+
+
+class V2MonthOut(BaseModel):
+    year: int
+    month: int
+    created: bool
+    rows: list[V2MonthRow]
+
+
+class V2YearMonth(BaseModel):
+    month: int
+    created: bool
+    budget: float  # excludes Savings/investment categories
+    spent: float  # excludes Savings/investment categories
+    invested: float
+
+
+class V2YearCategory(BaseModel):
+    category_id: int
+    annual: Optional[float]
+    allocated: float
+    spent: float
+    pool: Optional[float]
+
+
+class V2YearOut(BaseModel):
+    year: int
+    months: list[V2YearMonth]
+    categories: list[V2YearCategory]

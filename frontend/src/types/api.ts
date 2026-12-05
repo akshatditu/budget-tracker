@@ -591,3 +591,46 @@ export interface BudgetCategoryUpdate extends Partial<BudgetCategoryCreate> {
   sort_order?: number;
   archived?: boolean;
 }
+
+export interface V2MonthRow {
+  category_id: number;
+  /** null = not budgeted this month. */
+  amount: number | null;
+  spent: number;
+  /** Yearly categories with an annual amount; otherwise null. */
+  annual: number | null;
+  /** Annual amount left to allocate (negative = over annual). */
+  pool: number | null;
+  /** Largest amount that keeps the pool at or above zero; null = no cap. */
+  slider_max: number | null;
+}
+
+export interface V2Month {
+  year: number;
+  month: number;
+  created: boolean;
+  rows: V2MonthRow[];
+}
+
+export interface V2YearMonth {
+  month: number;
+  created: boolean;
+  /** Budget and spent exclude Savings/investment categories. */
+  budget: number;
+  spent: number;
+  invested: number;
+}
+
+export interface V2YearCategory {
+  category_id: number;
+  annual: number | null;
+  allocated: number;
+  spent: number;
+  pool: number | null;
+}
+
+export interface V2Year {
+  year: number;
+  months: V2YearMonth[];
+  categories: V2YearCategory[];
+}

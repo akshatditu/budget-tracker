@@ -14,6 +14,8 @@ import type {
   BudgetCategoryCreate,
   BudgetCategoryUpdate,
   BudgetRevisionDraft,
+  V2Month,
+  V2Year,
   Category,
   CategoryCreate,
   CategoryUpdate,
@@ -422,6 +424,43 @@ export const useV2CategoryMutations = () => {
     }),
     remove: useMutation({
       mutationFn: (id: number) => api.delete(`/v2/categories/${id}`),
+      onSuccess: done,
+    }),
+  };
+};
+
+const invalidateV2Budget = (qc: QueryClient, year: number) => {
+  qc.invalidateQueries({ queryKey: ["v2-year", year] });
+  qc.invalidateQueries({ queryKey: ["v2-month", year] });
+};
+
+export const useV2Year = (year: number) =>
+  useQuery({ queryKey: ["v2-year", year], queryFn: () => get<V2Year>(`/v2/years/${year}/budget`) });
+
+export const useV2Month = (year: number, month: number, enabled = true) =>
+  useQuery({
+    queryKey: ["v2-month", year, month],
+    queryFn: () => get<V2Month>(`/v2/years/${year}/months/${month}`),
+    enabled,
+  });
+
+export const useV2BudgetMutations = (year: number) => {
+  const qc = useQueryClient();
+  const done = () => invalidateV2Budget(qc, year);
+  return {
+    setAnnual: useMutation({
+      mutationFn: ({ categoryId, amount }: { categoryId: number; amount: number | null }) =>
+        api.put<V2Year>(`/v2/years/${year}/categories/${categoryId}/annual`, { amount }).then((r) => r.data),
+      onSuccess: done,
+    }),
+    createMonth: useMutation({
+      mutationFn: ({ month, rows }: { month: number; rows: { category_id: number; amount: number }[] }) =>
+        api.post<V2Month>(`/v2/years/${year}/months/${month}`, { rows }).then((r) => r.data),
+      onSuccess: done,
+    }),
+    setMonthAmount: useMutation({
+      mutationFn: ({ month, categoryId, amount }: { month: number; categoryId: number; amount: number | null }) =>
+        api.put<V2Month>(`/v2/years/${year}/months/${month}/categories/${categoryId}`, { amount }).then((r) => r.data),
       onSuccess: done,
     }),
   };

@@ -39,6 +39,7 @@ const NAV: NavItem[] = [
 /** Nav for a v2 year (2027+). Screens are added here as they ship. */
 const NAV_V2: NavItem[] = [
   { to: "/dashboard", label: "Home", icon: LayoutDashboard, end: true },
+  { to: "/dashboard/budget", label: "Budget", icon: Wallet },
   { to: "/dashboard/categories", label: "Categories", icon: Shapes },
   { to: "/dashboard/assets", label: "Net Worth", icon: TrendingUp },
   { to: "/dashboard/settings", label: "Settings", icon: SettingsIcon },
@@ -136,13 +137,16 @@ const SCREEN_TITLES: Record<string, string> = {
   "/dashboard/assets": "Net Worth",
   "/dashboard/settings": "Settings",
   "/dashboard/categories": "Categories",
+  "/dashboard/budget": "Budget",
 };
 
 /** Mobile header brand eyebrow + the current screen's title (the Month view shows the month). */
 function MobileHeading() {
   const { month } = useApp();
   const { pathname } = useLocation();
-  const title = pathname.startsWith("/dashboard/month") ? MONTH_NAMES[month - 1] : SCREEN_TITLES[pathname] ?? "Overview";
+  const title = pathname.startsWith("/dashboard/month")
+    ? MONTH_NAMES[month - 1]
+    : pathname.startsWith("/dashboard/budget") ? "Budget" : SCREEN_TITLES[pathname] ?? "Overview";
   return (
     <div className="min-w-0">
       <div className="truncate text-[11px] font-bold leading-none tracking-tight" style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}>
