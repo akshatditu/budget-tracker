@@ -95,14 +95,16 @@ export const useCreateYear = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: YearCreate) => api.post<Year>("/years", body).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["years"] }),
+    // Returned so callers switch to the new year only after `years` has refetched.
+    onSuccess: () => Promise.all(["years", "categories", "subcategories"].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
   });
 };
 
 // ---- catalog ----
-export const useCategories = () =>
-  useQuery({ queryKey: ["categories"], queryFn: () => get<Category[]>("/categories") });
-/** Pass `year` to get the sub-items visible in that year (incl. ones archived from a later year). */
+/** Pass `year` to get only the sections that belong to that year. */
+export const useCategories = (year?: number) =>
+  useQuery({ queryKey: ["categories", year], queryFn: () => get<Category[]>("/categories", { year }) });
+/** Pass `year` to get only the sub-items that belong to that year. */
 export const useSubcategories = (includeArchived = false, year?: number) =>
   useQuery({
     queryKey: ["subcategories", includeArchived, year],
@@ -121,7 +123,7 @@ export const useCatalogMutations = (year: number) => {
   const done = () => invalidateAll(qc, year);
   return {
     createCategory: useMutation({
-      mutationFn: (b: CategoryCreate) => api.post<Category>("/categories", b),
+      mutationFn: (b: Omit<CategoryCreate, "year">) => api.post<Category>("/categories", { ...b, year }),
       onSuccess: done,
     }),
     updateCategory: useMutation({
@@ -129,11 +131,12 @@ export const useCatalogMutations = (year: number) => {
       onSuccess: done,
     }),
     deleteCategory: useMutation({
-      mutationFn: (id: number) => api.delete<void>(`/categories/${id}`),
+      // Removes the section from the selected year only; other years keep it.
+      mutationFn: (id: number) => api.delete<void>(`/categories/${id}`, { params: { year } }),
       onSuccess: done,
     }),
     createSubcategory: useMutation({
-      mutationFn: (b: SubcategoryCreate) => api.post<Subcategory>("/subcategories", b),
+      mutationFn: (b: Omit<SubcategoryCreate, "year">) => api.post<Subcategory>("/subcategories", { ...b, year }),
       onSuccess: done,
     }),
     updateSubcategory: useMutation({
@@ -141,7 +144,7 @@ export const useCatalogMutations = (year: number) => {
       onSuccess: done,
     }),
     deleteSubcategory: useMutation({
-      // Archive from the selected year onward; earlier years keep the item and its history.
+      // Removes the item from the selected year only; refused while that year has transactions on it.
       mutationFn: (id: number) => api.delete<void>(`/subcategories/${id}`, { params: { year } }),
       onSuccess: done,
     }),

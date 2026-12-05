@@ -23,6 +23,7 @@ from app.routers.views import dashboard, month_view as month_view_route
 from app.services import rollup
 from app.services.carryforward import carry_forward_chain
 from app.services.rollup import annual_rollup, month_view
+from app.services.year_catalog import add_to_year
 
 
 @pytest.fixture
@@ -57,6 +58,7 @@ def fixture_data(db):
     sip = Subcategory(user_id=user.id, category_id=inv.id, name="SIPs", sort_order=0)
     db.add_all([grocery, sip])
     db.flush()
+    add_to_year(db, by.id, subcategory_ids=[grocery.id, sip.id])
 
     # January: spend 1000 on grocery, invest 5000 in SIPs, earn 20000.
     db.add_all([

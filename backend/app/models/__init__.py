@@ -16,8 +16,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    exists,
     func,
-    or_,
+    select,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -91,7 +92,7 @@ class BudgetYear(Base):
 
 
 class Category(Base):
-    """The 4 sections: Bills, Needs, Wants, Investments. Persist across years."""
+    """A section (Bills, Needs, Wants, Investments, ...). Shown per year via BudgetYearCategory."""
 
     __tablename__ = "categories"
 
@@ -106,6 +107,19 @@ class Category(Base):
         back_populates="category", cascade="all, delete-orphan"
     )
 
+    @classmethod
+    def visible_in(cls, year: int):
+        """SQL filter for sections that belong to ``year`` (see BudgetYearCategory)."""
+        return exists(
+            select(BudgetYearCategory.id)
+            .join(BudgetYear, BudgetYear.id == BudgetYearCategory.budget_year_id)
+            .where(
+                BudgetYearCategory.category_id == cls.id,
+                BudgetYear.user_id == cls.user_id,
+                BudgetYear.year == year,
+            )
+        )
+
 
 class Subcategory(Base):
     __tablename__ = "subcategories"
@@ -116,8 +130,8 @@ class Subcategory(Base):
     name: Mapped[str] = mapped_column(String(120))
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Archiving is "from this year onward": earlier years keep showing the item with its
-    # budget and transactions. NULL on an archived row means hidden in every year.
+    # Legacy global archive flags. Which years show an item is now decided by
+    # BudgetYearSubcategory; these are kept only for history and the Recurring picker.
     archived_from_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Envelope rollover: unspent budget carries into this sub's next month (and
     # overspend borrows forward). On by default; turn off per-sub for flat items.
@@ -127,8 +141,40 @@ class Subcategory(Base):
 
     @classmethod
     def visible_in(cls, year: int):
-        """SQL filter for sub-items shown in ``year``: active, or archived from a later year."""
-        return or_(cls.archived.is_(False), cls.archived_from_year > year)
+        """SQL filter for sub-items that belong to ``year`` (see BudgetYearSubcategory)."""
+        return exists(
+            select(BudgetYearSubcategory.id)
+            .join(BudgetYear, BudgetYear.id == BudgetYearSubcategory.budget_year_id)
+            .where(
+                BudgetYearSubcategory.subcategory_id == cls.id,
+                BudgetYear.user_id == cls.user_id,
+                BudgetYear.year == year,
+            )
+        )
+
+
+class BudgetYearCategory(Base):
+    """A section's membership in one budget year. Sections are shared rows across years,
+    but each year shows only the sections linked here, so adding or removing a section in
+    one year never touches another."""
+
+    __tablename__ = "budget_year_categories"
+    __table_args__ = (UniqueConstraint("budget_year_id", "category_id", name="uq_year_category"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    budget_year_id: Mapped[int] = mapped_column(ForeignKey("budget_years.id", ondelete="CASCADE"), index=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), index=True)
+
+
+class BudgetYearSubcategory(Base):
+    """A sub-item's membership in one budget year (same idea as BudgetYearCategory)."""
+
+    __tablename__ = "budget_year_subcategories"
+    __table_args__ = (UniqueConstraint("budget_year_id", "subcategory_id", name="uq_year_subcategory"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    budget_year_id: Mapped[int] = mapped_column(ForeignKey("budget_years.id", ondelete="CASCADE"), index=True)
+    subcategory_id: Mapped[int] = mapped_column(ForeignKey("subcategories.id", ondelete="CASCADE"), index=True)
 
 
 class AnnualBudget(Base):

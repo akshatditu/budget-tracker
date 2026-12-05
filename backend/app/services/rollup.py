@@ -97,7 +97,9 @@ def _budget_by_subcat_month(
 def _active_structure(db: Session, user_id: int, year: int):
     """Returns ordered categories and the subcategories visible in ``year``."""
     categories = db.scalars(
-        select(Category).where(Category.user_id == user_id).order_by(Category.sort_order, Category.id)
+        select(Category)
+        .where(Category.user_id == user_id, Category.visible_in(year))
+        .order_by(Category.sort_order, Category.id)
     ).all()
     subs_by_cat: dict[int, list[Subcategory]] = {}
     subs = db.scalars(

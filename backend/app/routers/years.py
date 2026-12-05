@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models import AnnualBudget, BudgetYear, MonthlyBudget, User
+from app.models import AnnualBudget, BudgetYear, Category, MonthlyBudget, Subcategory, User
 from app.schemas import YearCreate, YearOut
+from app.services.year_catalog import add_to_year
 
 router = APIRouter(prefix="/api/years", tags=["years"])
 
@@ -47,9 +48,27 @@ def create_year(payload: YearCreate, db: Session = Depends(get_db), user: User =
     db.flush()
 
     if src is not None:
-        for ab in db.scalars(select(AnnualBudget).where(AnnualBudget.budget_year_id == src.id)):
+        # Carry over the chosen items (default: all of the source year's), their sections,
+        # and any section that had no items there. Only carried items copy their budgets.
+        src_subs = set(db.scalars(
+            select(Subcategory.id).where(Subcategory.user_id == user.id, Subcategory.visible_in(src.year))
+        ))
+        carried = src_subs if payload.subcategory_ids is None else src_subs & set(payload.subcategory_ids)
+        empty_sections = db.scalars(
+            select(Category.id).where(
+                Category.user_id == user.id,
+                Category.visible_in(src.year),
+                ~Category.subcategories.any(Subcategory.id.in_(src_subs)),
+            )
+        )
+        add_to_year(db, by.id, category_ids=empty_sections, subcategory_ids=carried)
+        for ab in db.scalars(select(AnnualBudget).where(
+            AnnualBudget.budget_year_id == src.id, AnnualBudget.subcategory_id.in_(carried)
+        )):
             db.add(AnnualBudget(budget_year_id=by.id, subcategory_id=ab.subcategory_id, initial_amount=ab.initial_amount))
-        for mb in db.scalars(select(MonthlyBudget).where(MonthlyBudget.budget_year_id == src.id)):
+        for mb in db.scalars(select(MonthlyBudget).where(
+            MonthlyBudget.budget_year_id == src.id, MonthlyBudget.subcategory_id.in_(carried)
+        )):
             db.add(
                 MonthlyBudget(
                     budget_year_id=by.id,

@@ -9,6 +9,7 @@ import { Card, EditableNumber, EditableText, ProgressBar, Button, Input, Modal, 
 import RegenerateBudget from "../components/RegenerateBudget";
 import ReviseBudget from "../components/ReviseBudget";
 import type { AnnualBudgetRow, Category, Subcategory } from "../types/api";
+import { errorDetail } from "../lib/api";
 
 const ROLLOVER_HINT = "Unspent budget carries into next month instead of resetting.";
 
@@ -31,7 +32,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: () => void }) {
 type BudgetCells = Pick<AnnualBudgetRow, "initial_annual" | "revised_annual" | "ytd_revised">;
 
 /** Mobile item-detail bottom sheet — edit Initial/Revised, see Per-month/YTD,
- *  toggle rollover, or archive. Mirrors the desktop table row. */
+ *  toggle rollover, or remove from this year. Mirrors the desktop table row. */
 function ItemDetailSheet({ year, catName, item, budget, onClose }: {
   year: number; catName: string; item: Subcategory; budget: BudgetCells; onClose: () => void;
 }) {
@@ -89,8 +90,9 @@ function ItemDetailSheet({ year, catName, item, budget, onClose }: {
         className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-[var(--radiusSm)] border border-line py-3 text-[13px] font-bold"
         style={{ color: "var(--neg)" }}
       >
-        <Archive size={15} /> Archive item
+        <Archive size={15} /> Remove from {year}
       </button>
+      {deleteSubcategory.error && <p className="mt-2 text-center text-[12.5px] font-semibold text-neg">{errorDetail(deleteSubcategory.error)}</p>}
     </Sheet>
   );
 }
@@ -152,11 +154,12 @@ function AddSubSheet({ year, category, onClose }: { year: number; category: Cate
 
 export default function BudgetSetup() {
   const { year } = useApp();
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [] } = useCategories(year);
   const { data: subs = [] } = useSubcategories(false, year);
   const { data: budget = [] } = useAnnualBudget(year);
   const { setAnnual, setAnnualRevised } = useBudgetMutations(year);
-  const { createCategory, createSubcategory, deleteSubcategory, updateSubcategory } = useCatalogMutations(year);
+  const { createCategory, deleteCategory, createSubcategory, deleteSubcategory, updateSubcategory } = useCatalogMutations(year);
+  const removeError = deleteSubcategory.error ?? deleteCategory.error;
 
   const [addingTo, setAddingTo] = useState<number | null>(null); // category id (desktop inline add)
   const [newSubName, setNewSubName] = useState("");
@@ -201,6 +204,9 @@ export default function BudgetSetup() {
 
   return (
     <div className="space-y-3.5 lg:space-y-6">
+      {removeError && !detail && (
+        <div className="rounded-[var(--radiusSm)] border border-line bg-surface px-[15px] py-[11px] text-[12.5px] font-semibold text-neg">{errorDetail(removeError)}</div>
+      )}
       {/* Desktop header */}
       <div className="hidden flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex">
         <div>
@@ -299,7 +305,9 @@ export default function BudgetSetup() {
             );
           })}
           {cat.items.length === 0 && (
-            <div className="border-t border-line py-3 text-center text-xs text-dim">No items yet.</div>
+            <div className="border-t border-line py-3 text-center text-xs text-dim">
+              No items yet. <button className="font-bold text-neg" onClick={() => deleteCategory.mutate(cat.id)}>Remove section from {year}</button>
+            </div>
           )}
           {cat.items.length > 0 && (() => {
             const t = sectionTotals.find((c) => c.id === cat.id)!;
@@ -322,7 +330,14 @@ export default function BudgetSetup() {
         <Card
           className="hidden lg:block"
           title={<span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: sectionColor(cat.name) }} />{cat.name}</span>}
-          action={<Button variant="ghost" onClick={() => { setAddingTo(cat.id); setNewSubName(""); }}><Plus size={16} /> Add item</Button>}
+          action={
+            <div className="flex items-center gap-1">
+              {cat.items.length === 0 && (
+                <Button variant="ghost" title={`Remove this section from ${year} (other years keep it)`} onClick={() => deleteCategory.mutate(cat.id)}><Archive size={15} /> Remove section</Button>
+              )}
+              <Button variant="ghost" onClick={() => { setAddingTo(cat.id); setNewSubName(""); }}><Plus size={16} /> Add item</Button>
+            </div>
+          }
         >
           <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] text-sm">
@@ -365,7 +380,7 @@ export default function BudgetSetup() {
                       </button>
                     </td>
                     <td className="py-1.5 text-right">
-                      <button className="text-muted hover:text-neg" title="Archive item" onClick={() => deleteSubcategory.mutate(it.id)}><Archive size={15} /></button>
+                      <button className="text-muted hover:text-neg" title={`Remove from ${year} (other years keep it)`} onClick={() => deleteSubcategory.mutate(it.id)}><Archive size={15} /></button>
                     </td>
                   </tr>
                 );

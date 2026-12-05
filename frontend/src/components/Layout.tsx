@@ -9,7 +9,8 @@ import { useApp } from "../lib/AppContext";
 import { useTheme } from "../lib/theme";
 import AddExpenseSheet from "./AddExpenseSheet";
 import { useAuth, logout } from "../lib/auth";
-import { useYears, useCreateYear, useSubscriptionSync } from "../api/hooks";
+import { useYears, useSubscriptionSync } from "../api/hooks";
+import NewYearDialog from "./NewYearDialog";
 import { MONTH_NAMES, MONTH_SHORT } from "../lib/format";
 import { startTour, tourSeenKey } from "../lib/tour";
 import { BudgetIQIcon } from "./Logo";
@@ -73,7 +74,7 @@ function ThemeControls() {
 function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
   const { year, setYear, month, setMonth } = useApp();
   const { data: years = [] } = useYears();
-  const createYear = useCreateYear();
+  const [newYear, setNewYear] = useState<number | null>(null); // year being created via the dialog
   const { pathname } = useLocation();
   // The month nav only belongs on the Month view, where it's actionable.
   const showMonth = pathname.startsWith("/dashboard/month");
@@ -85,9 +86,10 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
     }
   }, [years, year, setYear]);
 
-  const ensureYear = async (y: number) => {
-    if (!years.find((it) => it.year === y)) await createYear.mutateAsync({ year: y });
-    setYear(y);
+  // Stepping onto a year that doesn't exist asks how to set it up instead of creating it empty.
+  const ensureYear = (y: number) => {
+    if (years.find((it) => it.year === y)) setYear(y);
+    else setNewYear(y);
   };
 
   const pill = "flex shrink-0 items-center rounded-full border border-line bg-surface2";
@@ -111,6 +113,9 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       {mobile ? <>{monthPill}{yearPill}</> : <>{yearPill}{monthPill}</>}
+      {newYear !== null && (
+        <NewYearDialog year={newYear} onClose={() => setNewYear(null)} onCreated={(y) => { setNewYear(null); setYear(y); }} />
+      )}
     </div>
   );
 }

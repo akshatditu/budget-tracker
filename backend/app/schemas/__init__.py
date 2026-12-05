@@ -110,6 +110,10 @@ class YearCreate(BaseModel):
     copy_structure_from: Optional[int] = Field(
         default=None, description="Optional source year to copy annual budgets from"
     )
+    subcategory_ids: Optional[list[int]] = Field(
+        default=None,
+        description="With copy_structure_from: which of that year's items to carry over (None = all)",
+    )
 
 
 # ---- Categories / subcategories ----
@@ -121,6 +125,7 @@ class CategoryOut(ORMModel):
 
 
 class CategoryCreate(BaseModel):
+    year: int  # the budget year the new section is added to (and only that year)
     name: str
     sort_order: int = 0
     kind: str = "spending"
@@ -143,6 +148,7 @@ class SubcategoryOut(ORMModel):
 
 
 class SubcategoryCreate(BaseModel):
+    year: int  # the budget year the new item is added to (and only that year)
     category_id: int
     name: str
     sort_order: int = 0
