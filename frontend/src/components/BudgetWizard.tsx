@@ -302,7 +302,7 @@ export default function BudgetWizard({
             <h2 className="text-lg font-semibold">About your life</h2>
           </div>
           <p className="mt-1 text-sm text-muted">
-            Optional — helps the AI fit the budget to your situation. Skip anything you'd rather not say.
+            Optional — helps fit the budget to your situation. Skip anything you'd rather not say.
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-2">

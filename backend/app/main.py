@@ -14,7 +14,6 @@ from app.routers import (
     catalog,
     incomes,
     onboarding,
-    revision,
     subscriptions,
     transactions,
     v2_budget,
@@ -54,7 +53,6 @@ app.include_router(onboarding.router)
 app.include_router(years.router)
 app.include_router(catalog.router)
 app.include_router(budgets.router)
-app.include_router(revision.router)
 app.include_router(transactions.router)
 app.include_router(subscriptions.router)
 app.include_router(incomes.router)

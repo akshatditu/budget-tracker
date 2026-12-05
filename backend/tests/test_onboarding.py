@@ -1,5 +1,5 @@
 """End-to-end check of the onboarding route: a fixed bill keeps its exact amount, the
-discretionary picks get funded via the deterministic fallback (no OPENAI key in tests),
+discretionary picks get funded by the rule-based allocation,
 and the stated income is persisted. Uses in-memory SQLite + dependency overrides."""
 import pytest
 from fastapi.testclient import TestClient

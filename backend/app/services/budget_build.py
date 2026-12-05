@@ -1,7 +1,6 @@
-"""Build (or rebuild) a year's budget from the wizard inputs: fixed bills at their exact
-amount, everything else allocated by the AI (with a deterministic fallback), and the stated
-income persisted for the current month. Shared by first-run onboarding and the in-app
-"Build my budget with AI" regeneration so both behave identically."""
+"""Build a year's budget from the onboarding wizard inputs: fixed bills at their exact
+amount, everything else split by a deterministic rule-based allocation, and the stated
+income persisted for the current month."""
 from datetime import datetime, timezone
 
 from sqlalchemy import select
@@ -9,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.models import BudgetYear, Category, Income, Subcategory, User
 from app.seed import create_structure
-from app.services.budget_ai import generate_allocation, rule_based_allocation
 from app.services.budget_apply import apply_annual_budget
 
 BILLS_SECTION = "Bills"
@@ -63,8 +61,7 @@ def build_budget(
         if sub is not None:
             apply_annual_budget(db, by.id, sub.id, b["amount"] * 12, reset_revised=reset_revised, from_month=from_month)
 
-    # Discretionary picks (everything that isn't a fixed bill): allocate via AI, with a
-    # deterministic fallback so we always produce a usable budget.
+    # Discretionary picks (everything that isn't a fixed bill): rule-based split.
     discretionary = [
         {"name": sub.name, "kind": cat.kind, "section": cat.name}
         for sub, cat in rows
@@ -72,21 +69,12 @@ def build_budget(
     ]
     fixed_total = sum(b["amount"] for b in fixed_bills)
     income = monthly_income or 0.0
-    allocation = generate_allocation(
-        currency=user.currency,
-        employment_type=employment_type,
+    allocation = rule_based_allocation(
         monthly_income=income,
         fixed_total=fixed_total,
         discretionary=discretionary,
         profile=profile,
     )
-    if allocation is None:
-        allocation = rule_based_allocation(
-            monthly_income=income,
-            fixed_total=fixed_total,
-            discretionary=discretionary,
-            profile=profile,
-        )
     for name, amount in allocation.items():
         sub = sub_by_name.get(name.lower())
         if sub is not None and amount > 0:
@@ -114,3 +102,46 @@ def build_budget(
                     amount=monthly_income,
                 )
             )
+
+
+def rule_based_allocation(
+    *,
+    monthly_income: float,
+    fixed_total: float,
+    discretionary: list[dict],
+    profile: dict | None = None,
+) -> dict[str, float]:
+    """Deterministic split: spread the income remaining after fixed bills across the
+    discretionary buckets by section weight (needs-like 0.5, wants 0.3, investments 0.2),
+    renormalised over the sections actually present, then split evenly within each section.
+    A household with dependents (or 3+ people) nudges needs up to 0.55 / wants down to
+    0.25. Total never exceeds the remaining income."""
+    if not discretionary:
+        return {}
+    disposable = max((monthly_income or 0.0) - fixed_total, 0.0)
+
+    p = profile or {}
+    has_family = (p.get("dependents") or 0) >= 1 or (p.get("family_size") or 0) >= 3
+    needs_weight, wants_weight = (0.55, 0.25) if has_family else (0.5, 0.3)
+
+    def base_weight(item: dict) -> float:
+        if item["kind"] == "investment":
+            return 0.2
+        return wants_weight if item["section"].strip().lower() == "wants" else needs_weight
+
+    # Group items per section, remembering that section's base weight.
+    groups: dict[str, list[str]] = {}
+    weights: dict[str, float] = {}
+    for d in discretionary:
+        sec = d["section"]
+        groups.setdefault(sec, []).append(d["name"])
+        weights[sec] = base_weight(d)
+
+    total_weight = sum(weights.values()) or 1.0
+    out: dict[str, float] = {}
+    for sec, items in groups.items():
+        section_budget = disposable * (weights[sec] / total_weight)
+        per_item = round(section_budget / len(items), 2) if items else 0.0
+        for name in items:
+            out[name] = max(per_item, 0.0)
+    return out

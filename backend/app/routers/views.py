@@ -31,7 +31,7 @@ def update_me(payload: UserUpdate, db: Session = Depends(get_db), user: User = D
 @router.get("/me/profile", response_model=LifestyleProfileOut | None)
 def get_my_profile(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The saved lifestyle profile, or null if the user hasn't shared one.
-    Written only via the onboarding / generate-budget wizard payloads."""
+    Written only via the onboarding wizard payload."""
     return db.scalars(select(UserProfile).where(UserProfile.user_id == user.id)).first()
 
 
