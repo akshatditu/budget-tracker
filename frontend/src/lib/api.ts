@@ -16,3 +16,7 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** The API's `detail` message from a failed request, for showing inline. */
+export const errorDetail = (error: unknown): string | undefined =>
+  (error as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail;

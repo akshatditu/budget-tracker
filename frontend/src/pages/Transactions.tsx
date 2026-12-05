@@ -13,7 +13,7 @@ export default function Transactions() {
   const [fMonth, setFMonth] = useState("");
   const [fSub, setFSub] = useState("");
   const { data: subs = [] } = useSubcategories(false, year);
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [] } = useCategories(year);
   const params: TransactionFilter = {};
   if (fMonth) params.month = Number(fMonth);
   if (fSub) params.subcategory_id = Number(fSub);

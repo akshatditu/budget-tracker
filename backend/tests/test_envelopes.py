@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.services.envelopes import envelope_row
 from app.services.rollup import month_view
+from app.services.year_catalog import add_to_year
 
 
 # --------------------------------------------------------------------------- #
@@ -77,6 +78,7 @@ def data(db):
     sip = Subcategory(user_id=user.id, category_id=inv.id, name="SIP", rollover=True)  # rollover ignored for investments
     db.add_all([grocery, misc, sip])
     db.flush()
+    add_to_year(db, by.id, subcategory_ids=[grocery.id, misc.id, sip.id])
     for sub in (grocery, misc, sip):
         for m in (1, 2):
             db.add(MonthlyBudget(budget_year_id=by.id, subcategory_id=sub.id, month=m, initial_amount=5000, revised_amount=5000))

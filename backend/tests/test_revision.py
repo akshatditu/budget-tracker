@@ -27,6 +27,7 @@ from app.models import (
 )
 from app.services.revise_budget import build_context, rule_based_revision
 from app.services.rollup import elapsed_months
+from app.services.year_catalog import add_to_year
 
 YEAR = 2026
 
@@ -95,6 +96,7 @@ def client(monkeypatch):
     grocery = Subcategory(user_id=user.id, category_id=needs.id, name="Grocery", sort_order=0)
     db.add(grocery)
     db.flush()
+    add_to_year(db, by.id, subcategory_ids=[grocery.id])
     db.add_all([
         MonthlyBudget(budget_year_id=by.id, subcategory_id=grocery.id, month=m, initial_amount=1000, revised_amount=1000)
         for m in range(1, 13)

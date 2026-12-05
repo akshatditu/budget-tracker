@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useApp } from "../lib/AppContext";
 import { useTheme } from "../lib/theme";
-import { useMe, useUpdateMe, useYears, useCreateYear } from "../api/hooks";
+import { useMe, useUpdateMe, useYears } from "../api/hooks";
+import NewYearDialog from "../components/NewYearDialog";
 import { Button, Input, Field, Select } from "../components/ui";
 import { startTour } from "../lib/tour";
 
@@ -14,25 +15,15 @@ export default function Settings() {
   const { data: me } = useMe();
   const updateMe = useUpdateMe();
   const { data: years = [] } = useYears();
-  const createYear = useCreateYear();
 
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("INR");
   const [newYear, setNewYear] = useState<number | string>(new Date().getFullYear() + 1);
-  const [copyFrom, setCopyFrom] = useState("");
-  // Guard rail (mirrored by the API): a year that has started must be copied from an
-  // existing year; only future years may start empty.
-  const canStartEmpty = Number(newYear) > new Date().getFullYear();
-  const createError = (createYear.error as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail;
+  const [creating, setCreating] = useState<number | null>(null); // year open in the New year dialog
 
   useEffect(() => {
     if (me) { setName(me.display_name); setCurrency(me.currency); }
   }, [me]);
-
-  // Default "Copy from" to the latest year, and never leave "Start empty" selected for a started year.
-  useEffect(() => {
-    if (!copyFrom && !canStartEmpty && years.length) setCopyFrom(String(years[0].year));
-  }, [copyFrom, canStartEmpty, years]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-3.5">
@@ -91,28 +82,16 @@ export default function Settings() {
         </div>
         <div className="flex items-end gap-2.5">
           <div className="flex-1"><Field label="New year"><Input type="number" value={newYear} onChange={(e) => setNewYear(e.target.value)} /></Field></div>
-          <div className="flex-[1.3]">
-            <Field label="Copy from">
-              <Select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
-                <option value="" disabled={!canStartEmpty}>Start empty{canStartEmpty ? "" : " (future years only)"}</option>
-                {years.map((y) => <option key={y.id} value={y.year}>{y.year}</option>)}
-              </Select>
-            </Field>
-          </div>
+          <Button
+            disabled={!newYear || years.some((y) => y.year === Number(newYear))}
+            onClick={() => setCreating(Number(newYear))}
+          >
+            Create year…
+          </Button>
         </div>
-        {createError && <p className="mt-2.5 text-[12.5px] font-semibold text-neg">{createError}</p>}
-        <Button
-          className="mt-3.5 w-full justify-center"
-          disabled={createYear.isPending || (!copyFrom && !canStartEmpty)}
-          onClick={() =>
-            createYear.mutate(
-              { year: Number(newYear), copy_structure_from: copyFrom ? Number(copyFrom) : null },
-              { onSuccess: () => setYear(Number(newYear)) }
-            )
-          }
-        >
-          Create year
-        </Button>
+        {creating !== null && (
+          <NewYearDialog year={creating} onClose={() => setCreating(null)} onCreated={(y) => { setCreating(null); setYear(y); }} />
+        )}
       </div>
 
       <div className={card}>

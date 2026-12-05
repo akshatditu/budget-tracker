@@ -97,6 +97,8 @@ export interface Year {
 export interface YearCreate {
   year: number;
   copy_structure_from?: number | null;
+  /** With copy_structure_from: which of that year's items to carry over (omit = all). */
+  subcategory_ids?: number[] | null;
 }
 
 // ---- Categories / subcategories ----
@@ -108,6 +110,8 @@ export interface Category {
 }
 
 export interface CategoryCreate {
+  /** The budget year the section is added to (and only that year). */
+  year: number;
   name: string;
   sort_order?: number;
   kind?: CategoryKind;
@@ -133,6 +137,8 @@ export interface Subcategory {
 }
 
 export interface SubcategoryCreate {
+  /** The budget year the item is added to (and only that year). */
+  year: number;
   category_id: number;
   name: string;
   sort_order?: number;

@@ -13,7 +13,7 @@ const BILLS = "Bills";
 export default function RegenerateBudget({ className = "", banner = false }: { className?: string; banner?: boolean }) {
   const { year } = useApp();
   const [open, setOpen] = useState(false);
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [] } = useCategories(year);
   const { data: subs = [] } = useSubcategories(false, year);
   const { data: budget = [] } = useAnnualBudget(year);
   const { data: incomes = [] } = useIncomes(year, new Date().getMonth() + 1);

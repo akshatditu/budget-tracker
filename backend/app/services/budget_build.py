@@ -46,7 +46,7 @@ def build_budget(
         for b in fixed_bills:
             if b["name"] not in bills["items"]:
                 bills["items"].append(b["name"])
-    create_structure(db, user, sections)
+    create_structure(db, user, by, sections)
     db.flush()
 
     # Map every (existing + freshly created) sub-item by name, with its section + kind.

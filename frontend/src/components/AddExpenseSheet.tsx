@@ -12,7 +12,7 @@ import { DateField, Sheet } from "./ui";
  */
 export default function AddExpenseSheet({ open, onClose, submitLabel }: { open: boolean; onClose: () => void; submitLabel?: string }) {
   const { year, month } = useApp();
-  const { data: categories = [] } = useCategories();
+  const { data: categories = [] } = useCategories(year);
   const { data: subs = [] } = useSubcategories(false, year);
   const { create } = useTransactionMutations(year);
 

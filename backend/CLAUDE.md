@@ -14,7 +14,7 @@ in production, the built SPA. See the repo `README.md` for the domain model in o
 - `alembic/` — migrations; `env.py` imports `app.models` so `Base.metadata` is populated.
 
 ## Domain model (read `app/models/__init__.py` first)
-- `Category` (the 4 sections) → `Subcategory` (sub-items, soft-deleted via `archived`).
+- `Category` (sections) → `Subcategory` (sub-items). Both are shared rows, but each year shows only the ones linked via `BudgetYearCategory` / `BudgetYearSubcategory` — filter with `.visible_in(year)` and add structure with `services/year_catalog.add_to_year`.
 - `BudgetYear` scopes everything to a year. `AnnualBudget` = yearly initial per sub-item (split /12). `MonthlyBudget` = per-month `initial_amount` + `revised_amount` (**`revised` is the editable lever**; the annual revised total is the sum of the 12 months).
 - `Transaction` = the ledger; **`spent` is always summed from transactions**, never stored.
 - `Income`, `MonthlySetting` (per-month `spend_limit` / `opening_carry_forward` / `notes`).

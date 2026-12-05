@@ -22,6 +22,7 @@ from app.models import (
     User,
 )
 from app.services.rollup import annual_rollup, month_view
+from app.services.year_catalog import add_to_year
 
 
 @pytest.fixture
@@ -52,6 +53,7 @@ def overspent_jan(db):
     grocery = Subcategory(user_id=user.id, category_id=needs.id, name="Grocery", sort_order=0)
     db.add(grocery)
     db.flush()
+    add_to_year(db, by.id, subcategory_ids=[grocery.id])
     db.add_all([
         MonthlyBudget(budget_year_id=by.id, subcategory_id=grocery.id, month=1, initial_amount=5000, revised_amount=5000),
         Transaction(user_id=user.id, budget_year_id=by.id, subcategory_id=grocery.id, txn_date=date(2026, 1, 12), amount=8000),

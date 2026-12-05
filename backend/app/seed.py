@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.models import BudgetYear, Category, Subcategory, User
+from app.services.year_catalog import add_to_year
 
 # Override with SEED_EMAIL to seed a different local user.
 DEFAULT_USER = {
@@ -35,13 +36,16 @@ STRUCTURE: dict[str, list[str]] = {
 CATEGORY_KINDS: dict[str, str] = {"Investments": "investment"}
 
 
-def create_structure(db: Session, user: User, sections: list[dict]) -> None:
-    """Idempotently create a user's categories + subcategories.
+def create_structure(db: Session, user: User, by: BudgetYear, sections: list[dict]) -> None:
+    """Idempotently create a user's categories + subcategories and link them to ``by``.
 
     `sections` is an ordered list of ``{"name", "kind", "items": [str]}``. Shared by
-    the seed script (default user) and the onboarding endpoint (new users). Flushes
-    but does not commit — the caller owns the transaction.
+    the seed script (default user) and the onboarding endpoint (new users). Only ``by``
+    gets the sections; other years are untouched. Flushes but does not commit — the
+    caller owns the transaction.
     """
+    cat_ids: list[int] = []
+    sub_ids: list[int] = []
     for cat_order, section in enumerate(sections):
         cat_name = section["name"]
         kind = section.get("kind", "spending")
@@ -63,7 +67,12 @@ def create_structure(db: Session, user: User, sections: list[dict]) -> None:
                 )
             ).first()
             if exists is None:
-                db.add(Subcategory(user_id=user.id, category_id=cat.id, name=sub_name, sort_order=sub_order))
+                exists = Subcategory(user_id=user.id, category_id=cat.id, name=sub_name, sort_order=sub_order)
+                db.add(exists)
+                db.flush()
+            sub_ids.append(exists.id)
+        cat_ids.append(cat.id)
+    add_to_year(db, by.id, category_ids=cat_ids, subcategory_ids=sub_ids)
 
 
 def seed() -> None:
@@ -76,22 +85,26 @@ def seed() -> None:
             db.flush()
             print(f"Created user {user.email} (id={user.id})")
 
+        # Create the current calendar year as a starting container.
+        current_year = date.today().year
+        by = db.scalars(
+            select(BudgetYear).where(BudgetYear.user_id == user.id, BudgetYear.year == current_year)
+        ).first()
+        if by is None:
+            by = BudgetYear(user_id=user.id, year=current_year)
+            db.add(by)
+            db.flush()
+            print(f"Created budget year {current_year}")
+
         create_structure(
             db,
             user,
+            by,
             [
                 {"name": name, "kind": CATEGORY_KINDS.get(name, "spending"), "items": subs}
                 for name, subs in STRUCTURE.items()
             ],
         )
-
-        # Create the current calendar year as a starting container.
-        current_year = date.today().year
-        if db.scalars(
-            select(BudgetYear).where(BudgetYear.user_id == user.id, BudgetYear.year == current_year)
-        ).first() is None:
-            db.add(BudgetYear(user_id=user.id, year=current_year))
-            print(f"Created budget year {current_year}")
 
         db.commit()
         print("Seed complete.")

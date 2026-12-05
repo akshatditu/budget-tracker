@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import BudgetYear, Subscription, Transaction, User
+from app.services.year_catalog import add_to_year
 
 STEP_MONTHS = {"monthly": 1, "quarterly": 3, "semiannual": 6, "yearly": 12}
 
@@ -82,6 +83,8 @@ def post_due(db: Session, user: User, today: date) -> int:
                     subscription_id=sub.id,
                 )
             )
+            # Spending must never land on an item hidden in that year.
+            add_to_year(db, by_id, subcategory_ids=[sub.subcategory_id])
             posted += 1
             sub.next_due_date = next_after(sub, sub.next_due_date)
     db.commit()

@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, get_year_or_404
 from app.models import Subcategory, Transaction, User
 from app.schemas import TransactionCreate, TransactionOut, TransactionUpdate
+from app.services.year_catalog import add_to_year
 
 router = APIRouter(prefix="/api/years/{year}/transactions", tags=["transactions"])
 
@@ -49,6 +50,7 @@ def create_transaction(year: int, payload: TransactionCreate, db: Session = Depe
         note=payload.note,
     )
     db.add(txn)
+    add_to_year(db, by.id, subcategory_ids=[payload.subcategory_id])  # never hide logged spending
     db.commit()
     db.refresh(txn)
     return txn
@@ -63,6 +65,7 @@ def update_transaction(year: int, txn_id: int, payload: TransactionUpdate, db: S
     data = payload.model_dump(exclude_unset=True)
     if "subcategory_id" in data:
         _check_sub(db, user, data["subcategory_id"])
+        add_to_year(db, by.id, subcategory_ids=[data["subcategory_id"]])
     if "txn_date" in data and data["txn_date"].year != year:
         raise HTTPException(400, "Transaction date must fall within the budget year")
     for k, v in data.items():
