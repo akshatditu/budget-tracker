@@ -57,6 +57,7 @@ import type {
   VoiceParseResult,
   Year,
   YearCreate,
+  V2Insights,
 } from "../types/api";
 
 type QueryParams = Record<string, string | number | boolean | undefined>;
@@ -390,6 +391,7 @@ export const useV2CategoryMutations = () => {
 const invalidateV2Budget = (qc: QueryClient, year: number) => {
   qc.invalidateQueries({ queryKey: ["v2-year", year] });
   qc.invalidateQueries({ queryKey: ["v2-month", year] });
+  qc.invalidateQueries({ queryKey: ["v2-insights", year] });
 };
 
 export const useV2Year = (year: number) =>
@@ -428,6 +430,13 @@ export const useV2BudgetMutations = (year: number) => {
     }),
   };
 };
+
+export const useV2Insights = (year: number, month: number) =>
+  useQuery({
+    queryKey: ["v2-insights", year, month],
+    queryFn: () => get<V2Insights>(`/v2/years/${year}/insights/${month}`),
+    placeholderData: keepPreviousData,
+  });
 
 export const useV2Entries = (year: number, month?: number) =>
   useQuery({
@@ -480,6 +489,7 @@ export const useV2RecurringMutations = () => {
   const done = () => {
     qc.invalidateQueries({ queryKey: ["v2-recurring"] });
     qc.invalidateQueries({ queryKey: ["v2-month"] });
+    qc.invalidateQueries({ queryKey: ["v2-insights"] });
   };
   return {
     create: useMutation({
@@ -504,7 +514,7 @@ export const useV2RecurringSync = () => {
     mutationFn: () => api.post<{ posted: number }>("/v2/recurring/sync").then((r) => r.data),
     onSuccess: ({ posted }) => {
       if (!posted) return;
-      ["v2-entries", "v2-income", "v2-year", "v2-month", "v2-recurring"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      ["v2-entries", "v2-income", "v2-year", "v2-month", "v2-recurring", "v2-insights"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
   });
   useEffect(() => mutate(), [mutate]);
@@ -518,6 +528,7 @@ export const useV2IncomeMutations = (year: number) => {
   const done = () => {
     qc.invalidateQueries({ queryKey: ["v2-income", year] });
     qc.invalidateQueries({ queryKey: ["v2-year", year] });
+    qc.invalidateQueries({ queryKey: ["v2-insights", year] });
   };
   return {
     create: useMutation({

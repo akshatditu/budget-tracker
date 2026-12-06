@@ -12,12 +12,14 @@ from app.models import BudgetCategory, BudgetMonth, BudgetYear, CategoryMonthBud
 from app.schemas import (
     V2AmountIn,
     V2AnnualAdd,
+    V2InsightsOut,
     V2MonthCreate,
     V2MonthOut,
     V2YearOut,
 )
 from app.services.v2_budget import created_months, month_view, year_view
 from app.services.v2_defaults import ensure_default_categories
+from app.services.v2_insights import month_insights
 
 router = APIRouter(prefix="/api/v2/years/{year}", tags=["v2"])
 Month = Path(ge=1, le=12)
@@ -125,3 +127,9 @@ def set_month_amount(
         db.add(CategoryMonthBudget(user_id=user.id, budget_year_id=by.id, category_id=cat.id, month=month, amount=payload.amount))
     db.commit()
     return month_view(db, by, month)
+
+
+@router.get("/insights/{month}", response_model=V2InsightsOut)
+def get_insights(year: int, month: int = Month, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Home's numbers for one month: safe to spend, pace, comparisons, upcoming and insights."""
+    return month_insights(db, v2_year(year, db, user), month)
