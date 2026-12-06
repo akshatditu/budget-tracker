@@ -40,7 +40,7 @@ def get_my_profile(db: Session = Depends(get_db), user: User = Depends(get_curre
 def month_view(year: int, month: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if not 1 <= month <= 12:
         raise HTTPException(400, "month must be 1..12")
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     view = rollup.month_view(db, by, user, month)
     chain = carry_forward_chain(db, by)
     cf = chain[month - 1]
@@ -68,7 +68,7 @@ def patch_monthly_setting(
 ):
     if not 1 <= month <= 12:
         raise HTTPException(400, "month must be 1..12")
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     setting = db.scalars(
         select(MonthlySetting).where(MonthlySetting.budget_year_id == by.id, MonthlySetting.month == month)
     ).first()
@@ -89,7 +89,7 @@ def annual_rollup(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     data = rollup.annual_rollup(db, by, user, month)
     data["carry_forward"] = carry_forward_chain(db, by)
     return data
@@ -98,7 +98,7 @@ def annual_rollup(
 # ---- dashboard ----
 @router.get("/years/{year}/dashboard")
 def dashboard(year: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     roll = rollup.annual_rollup(db, by, user)
     chain = carry_forward_chain(db, by)
     elapsed = rollup.elapsed_months(by.year)

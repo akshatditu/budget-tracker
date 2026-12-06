@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, CalendarDays, TableProperties, SlidersHorizontal,
   Receipt, Wallet, TrendingUp, Settings as SettingsIcon, ChevronLeft, ChevronRight,
@@ -85,8 +85,9 @@ function ThemeControls() {
 }
 
 function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
-  const { year, setYear, month, setMonth } = useApp();
+  const { year, setYear, month, setMonth, pickVersion } = useApp();
   const { data: years = [] } = useYears();
+  const navigate = useNavigate();
   const [newYear, setNewYear] = useState<number | null>(null); // year being created via the dialog
   const { pathname } = useLocation();
   const isV2 = useIsV2();
@@ -101,7 +102,7 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
     if (years.length === 0 || sessionStorage.getItem("bt.yearPicked")) return;
     sessionStorage.setItem("bt.yearPicked", "1");
     const thisYear = new Date().getFullYear();
-    const v2 = years.filter((y) => y.version === 2 && y.year >= thisYear).map((y) => y.year).sort((a, b) => a - b)[0];
+    const v2 = years.filter((y) => y.version === 2 && y.live && y.year >= thisYear).map((y) => y.year).sort((a, b) => a - b)[0];
     if (v2 !== undefined) setYear(v2);
   }, [years, setYear]);
 
@@ -128,6 +129,25 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
       <button className={arrow} onClick={() => ensureYear(year + 1)}><ChevronRight size={15} /></button>
     </div>
   );
+  // A year with a classic and a new (v2) copy, e.g. 2026 while it moves onto v2: switch between them.
+  const hasBothCopies = years.filter((y) => y.year === year).length > 1;
+  const switchCopy = (v: 1 | 2) => {
+    pickVersion(year, v);
+    navigate("/dashboard");
+  };
+  const copyPill = hasBothCopies && (
+    <div className={`${pill} p-0.5 text-xs font-bold`}>
+      {([[1, "Classic"], [2, "New"]] as const).map(([v, label]) => (
+        <button
+          key={v}
+          onClick={() => switchCopy(v)}
+          className={`rounded-full px-2.5 py-1 transition ${(v === 2) === isV2 ? "bg-surface text-ink shadow-sm" : "text-dim hover:text-ink"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   const monthPill = showMonth && (
     <div className={pill}>
       <button className={arrow} onClick={() => setMonth(month === 1 ? 12 : month - 1)}><ChevronLeft size={15} /></button>
@@ -138,7 +158,7 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {mobile ? <>{monthPill}{yearPill}</> : <>{yearPill}{monthPill}</>}
+      {mobile ? <>{monthPill}{yearPill}{copyPill}</> : <>{yearPill}{copyPill}{monthPill}</>}
       {newYear !== null && (
         <NewYearDialog year={newYear} onClose={() => setNewYear(null)} onCreated={(y) => { setNewYear(null); setYear(y); }} />
       )}

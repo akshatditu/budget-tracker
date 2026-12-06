@@ -26,7 +26,7 @@ def list_transactions(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     stmt = select(Transaction).where(Transaction.budget_year_id == by.id)
     if month is not None:
         stmt = stmt.where(extract("month", Transaction.txn_date) == month)
@@ -37,7 +37,7 @@ def list_transactions(
 
 @router.post("", response_model=TransactionOut, status_code=201)
 def create_transaction(year: int, payload: TransactionCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     _check_sub(db, user, payload.subcategory_id)
     if payload.txn_date.year != year:
         raise HTTPException(400, "Transaction date must fall within the budget year")
@@ -58,7 +58,7 @@ def create_transaction(year: int, payload: TransactionCreate, db: Session = Depe
 
 @router.patch("/{txn_id}", response_model=TransactionOut)
 def update_transaction(year: int, txn_id: int, payload: TransactionUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     txn = db.get(Transaction, txn_id)
     if txn is None or txn.budget_year_id != by.id or txn.user_id != user.id:
         raise HTTPException(404, "Transaction not found")
@@ -77,7 +77,7 @@ def update_transaction(year: int, txn_id: int, payload: TransactionUpdate, db: S
 
 @router.delete("/{txn_id}", status_code=204)
 def delete_transaction(year: int, txn_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     txn = db.get(Transaction, txn_id)
     if txn is None or txn.budget_year_id != by.id or txn.user_id != user.id:
         raise HTTPException(404, "Transaction not found")

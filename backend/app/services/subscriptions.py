@@ -55,7 +55,8 @@ def post_due(db: Session, user: User, today: date) -> int:
     concurrent syncs (two tabs) can't double-post. Stops at an occurrence whose budget
     year doesn't exist yet, leaving the cursor so it posts once the year is created.
     These are v1 recurring items, so they only post into v1 years: a v2 year (2027+)
-    has its own recurring payments and must never get v1 transactions."""
+    has its own recurring payments and must never get v1 transactions. When a year has a
+    classic and a v2 copy, only its live copy is posted into."""
     subs = db.scalars(
         select(Subscription)
         .where(
@@ -66,7 +67,9 @@ def post_due(db: Session, user: User, today: date) -> int:
         .with_for_update()
     ).all()
     years = dict(
-        db.execute(select(BudgetYear.year, BudgetYear.id).where(BudgetYear.user_id == user.id, BudgetYear.version == 1)).all()
+        db.execute(select(BudgetYear.year, BudgetYear.id).where(
+            BudgetYear.user_id == user.id, BudgetYear.version == 1, BudgetYear.live.is_(True)
+        )).all()
     )
     posted = 0
     for sub in subs:

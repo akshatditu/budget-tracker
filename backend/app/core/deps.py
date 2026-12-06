@@ -18,10 +18,16 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
-def get_year_or_404(year: int, db: Session, user: User) -> BudgetYear:
-    by = db.scalars(
+def get_year_or_404(year: int, db: Session, user: User, version: int | None = None) -> BudgetYear:
+    """The user's copy of `year`. A year can hold a classic (v1) and a v2 copy side by side:
+    pass `version` to get that copy when it exists; otherwise (or with no version) the live
+    copy is returned, so a year with one copy behaves exactly as before."""
+    rows = db.scalars(
         select(BudgetYear).where(BudgetYear.user_id == user.id, BudgetYear.year == year)
-    ).first()
+    ).all()
+    by = next((r for r in rows if r.version == version), None) or next((r for r in rows if r.live), None)
+    if by is None and rows:
+        by = rows[0]
     if by is None:
         raise HTTPException(status_code=404, detail=f"Budget year {year} not found")
     return by

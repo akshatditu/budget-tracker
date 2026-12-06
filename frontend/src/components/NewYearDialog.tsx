@@ -35,7 +35,9 @@ function NewV2YearDialog({ year, onClose, onCreated }: { year: number; onClose: 
 function NewV1YearDialog({ year, onClose, onCreated }: {
   year: number; onClose: () => void; onCreated: (year: number) => void;
 }) {
-  const { data: years = [] } = useYears();
+  // Only classic copies can be carried into a classic year.
+  const { data: allYears = [] } = useYears();
+  const years = allYears.filter((y) => y.version === 1);
   const createYear = useCreateYear();
   const canStartFresh = year > new Date().getFullYear();
 

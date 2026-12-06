@@ -30,7 +30,7 @@ def list_categories(year: int | None = None, db: Session = Depends(get_db), user
 
 @router.post("/categories", response_model=CategoryOut, status_code=201)
 def create_category(payload: CategoryCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(payload.year, db, user)
+    by = get_year_or_404(payload.year, db, user, version=1)
     cat = Category(user_id=user.id, name=payload.name, sort_order=payload.sort_order, kind=payload.kind)
     db.add(cat)
     db.flush()
@@ -58,7 +58,7 @@ def delete_category(category_id: int, year: int, db: Session = Depends(get_db), 
     cat = db.get(Category, category_id)
     if cat is None or cat.user_id != user.id:
         raise HTTPException(404, "Category not found")
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     sub_ids = [s.id for s in cat.subcategories]
     if n := year_txn_count(db, by.id, sub_ids):
         raise HTTPException(409, f"{cat.name} has {n} transaction(s) in {year}. Move or delete them first.")
@@ -89,7 +89,7 @@ def create_subcategory(payload: SubcategoryCreate, db: Session = Depends(get_db)
     cat = db.get(Category, payload.category_id)
     if cat is None or cat.user_id != user.id:
         raise HTTPException(404, "Category not found")
-    by = get_year_or_404(payload.year, db, user)
+    by = get_year_or_404(payload.year, db, user, version=1)
     sub = Subcategory(user_id=user.id, category_id=payload.category_id, name=payload.name, sort_order=payload.sort_order)
     db.add(sub)
     db.flush()
@@ -125,7 +125,7 @@ def delete_subcategory(
     sub = db.get(Subcategory, subcategory_id)
     if sub is None or sub.user_id != user.id:
         raise HTTPException(404, "Subcategory not found")
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     if n := year_txn_count(db, by.id, [sub.id]):
         raise HTTPException(409, f"{sub.name} has {n} transaction(s) in {year}. Move or delete them first.")
     remove_subs_from_year(db, by.id, [sub.id])
