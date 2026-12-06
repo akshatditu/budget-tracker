@@ -358,6 +358,71 @@ class V2YearOut(BaseModel):
     categories: list[V2YearCategory]
 
 
+class V2SafeToSpend(BaseModel):
+    left: float  # month budget - spent - recurring still due (can be negative)
+    upcoming: float
+    days_left: int  # including today
+    per_day: float
+
+
+class V2Pace(BaseModel):
+    this_month: list[float]  # cumulative spending, day 1..day
+    last_month: Optional[list[float]]  # cumulative, whole month; null = no earlier month
+
+
+class V2Compare(BaseModel):
+    last_month: Optional[float]  # spent over the same days of last month
+    average: Optional[float]  # average over the same days of up to 3 earlier months
+    average_months: int
+
+
+class V2InsightCategory(BaseModel):
+    category_id: int
+    spent: float
+    budget: Optional[float]  # null = unplanned this month
+    last_month: Optional[float]
+    average: Optional[float]
+
+
+class V2Upcoming(BaseModel):
+    name: str
+    category_id: Optional[int]
+    date: date
+    amount: float
+    is_investment: bool
+
+
+class V2Insight(BaseModel):
+    kind: str  # over_budget | heading_over | above_usual | unplanned | pool_over | pool_burn | recurring_changed | biggest | under_budget | savings_up
+    tone: str  # bad | warn | info | good
+    category_id: Optional[int] = None
+    amount: Optional[float] = None
+    pct: Optional[float] = None
+    previous: Optional[float] = None
+    count: Optional[int] = None
+    of: Optional[int] = None
+    months_left: Optional[int] = None
+
+
+class V2InsightsOut(BaseModel):
+    year: int
+    month: int
+    created: bool
+    is_current: bool
+    day: int  # days of the month counted so far (0 = future month)
+    days_in_month: int
+    budget: float  # excludes Savings/investment categories
+    spent: float  # excludes Savings/investment categories
+    invested: float
+    income: float
+    safe_to_spend: Optional[V2SafeToSpend]  # current, created month only
+    pace: V2Pace
+    compare: V2Compare
+    categories: list[V2InsightCategory]  # spending categories only
+    upcoming: list[V2Upcoming]
+    insights: list[V2Insight]
+
+
 class V2EntryIn(BaseModel):
     category_id: int
     entry_date: date

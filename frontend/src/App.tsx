@@ -18,14 +18,13 @@ import Income from "./pages/Income";
 import NetWorth from "./pages/NetWorth";
 import Recurring from "./pages/Recurring";
 import Settings from "./pages/Settings";
-import V2Home from "./pages/v2/V2Home";
+import Home from "./pages/v2/Home";
 import Categories from "./pages/v2/Categories";
 import Budget from "./pages/v2/Budget";
 import MonthBudget from "./pages/v2/MonthBudget";
 import Activity from "./pages/v2/Activity";
 import RecurringV2 from "./pages/v2/RecurringV2";
 import IncomeV2 from "./pages/v2/IncomeV2";
-import AnalyticsV2 from "./pages/v2/AnalyticsV2";
 import MoveToV2 from "./pages/MoveToV2";
 
 // 2026 and earlier keep the classic screens; a v2 year (2027+) gets the v2 screens.
@@ -39,11 +38,11 @@ function YearRoutes() {
         <Route path="/activity" element={<Activity />} />
         <Route path="/recurring" element={<RecurringV2 />} />
         <Route path="/income" element={<IncomeV2 />} />
-        <Route path="/analytics" element={<AnalyticsV2 />} />
+        <Route path="/analytics" element={<Navigate to="/dashboard?view=year" replace />} />
         <Route path="/assets" element={<NetWorth />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/move-to-new" element={<MoveToV2 />} />
-        <Route path="*" element={<V2Home />} />
+        <Route path="*" element={<Home />} />
       </Routes>
     );
   }

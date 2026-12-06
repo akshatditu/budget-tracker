@@ -608,6 +608,38 @@ export interface V2Year {
   categories: V2YearCategory[];
 }
 
+/** v2 Home insights for one month (GET /v2/years/{year}/insights/{month}). */
+export interface V2Insights {
+  year: number;
+  month: number;
+  created: boolean;
+  is_current: boolean;
+  day: number; // days counted so far (0 = future month)
+  days_in_month: number;
+  budget: number; // excludes Savings/investment categories
+  spent: number; // excludes Savings/investment categories
+  invested: number;
+  income: number;
+  safe_to_spend: { left: number; upcoming: number; days_left: number; per_day: number } | null;
+  pace: { this_month: number[]; last_month: number[] | null };
+  compare: { last_month: number | null; average: number | null; average_months: number };
+  categories: { category_id: number; spent: number; budget: number | null; last_month: number | null; average: number | null }[];
+  upcoming: { name: string; category_id: number | null; date: string; amount: number; is_investment: boolean }[];
+  insights: V2Insight[];
+}
+
+export interface V2Insight {
+  kind: "over_budget" | "heading_over" | "above_usual" | "unplanned" | "pool_over" | "pool_burn" | "recurring_changed" | "biggest" | "under_budget" | "savings_up";
+  tone: "bad" | "warn" | "info" | "good";
+  category_id: number | null;
+  amount: number | null;
+  pct: number | null;
+  previous: number | null;
+  count: number | null;
+  of: number | null;
+  months_left: number | null;
+}
+
 export interface V2Entry {
   id: number;
   category_id: number;
