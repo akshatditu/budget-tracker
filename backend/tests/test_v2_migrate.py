@@ -188,3 +188,65 @@ def test_other_users_classic_year_is_not_visible(client):
     db.commit()
     s = _sheet(tc)
     assert s["has_classic"] is False and s["proposal"] == []
+
+
+def test_catch_up_copies_only_new_classic_rows_and_keeps_new_entries(client):
+    tc, db, user = client
+    v1, subs = _classic(db, user)
+    tc.post(f"/api/v2/migrate/{Y}/run", json=_rows(_sheet(tc), **{"Car": {"archived": True}}))
+    v2 = db.query(BudgetYear).filter_by(year=Y, version=2).one()
+    groceries = db.query(BudgetCategory).filter_by(name="Groceries").one()
+    # Logged straight into new 2026, plus late classic spending (one on an archived "2026 only" category).
+    db.add(Entry(user_id=user.id, budget_year_id=v2.id, category_id=groceries.id, entry_date=date(Y, 12, 1), amount=99))
+    db.add(Transaction(user_id=user.id, budget_year_id=v1.id, subcategory_id=subs["Grocery"].id, txn_date=date(Y, 12, 2), amount=700))
+    db.add(Transaction(user_id=user.id, budget_year_id=v1.id, subcategory_id=subs["Car"].id, txn_date=date(Y, 12, 3), amount=5000))
+    db.add(Income(user_id=user.id, budget_year_id=v1.id, month=12, source="Salary", amount=150000))
+    db.commit()
+    assert not tc.get(f"/api/v2/migrate/{Y}/verify").json()["verify"]["ok"]
+
+    assert tc.post(f"/api/v2/migrate/{Y}/catch-up", json={"rows": []}).json() == {"entries": 2, "incomes": 1}
+    assert tc.post(f"/api/v2/migrate/{Y}/catch-up", json={"rows": []}).json() == {"entries": 0, "incomes": 0}
+    v = tc.get(f"/api/v2/migrate/{Y}/verify").json()["verify"]
+    assert v["ok"] and v["logged_in_new"] == 1
+    assert db.query(BudgetCategory).filter_by(name="Car").count() == 1  # reused, not duplicated
+
+
+def test_export_has_every_classic_row(client):
+    tc, db, user = client
+    _classic(db, user)
+    res = tc.get(f"/api/v2/migrate/{Y}/export.csv")
+    assert res.headers["content-type"].startswith("text/csv")
+    lines = res.text.strip().splitlines()
+    kinds = [l.split(",")[0] for l in lines[1:]]
+    assert (kinds.count("transaction"), kinds.count("month_budget"), kinds.count("annual_budget"), kinds.count("income")) == (5, 4, 1, 2)
+    assert "transaction,Needs,Grocery,1,2026-01-03,1234.5,,,,veg" in lines
+
+
+def test_delete_classic_is_guarded_and_removes_only_that_copy(client):
+    tc, db, user = client
+    v1, subs = _classic(db, user)
+    from app.models import User
+    other = User(email="o@test.local", display_name="O", currency="INR")
+    db.add(other)
+    db.commit()
+    other_year = BudgetYear(user_id=other.id, year=Y, version=1)
+    db.add(other_year)
+    db.commit()
+    tc.post(f"/api/v2/migrate/{Y}/run", json=_rows(_sheet(tc)))
+    ok = {"confirm": f"delete classic {Y}"}
+
+    assert tc.post(f"/api/v2/migrate/{Y}/delete-classic", json=ok).status_code == 400  # new copy not live yet
+    tc.post(f"/api/v2/migrate/{Y}/live", json={"version": 2})
+    assert tc.post(f"/api/v2/migrate/{Y}/delete-classic", json={"confirm": "yes"}).status_code == 400
+    db.add(Transaction(user_id=user.id, budget_year_id=v1.id, subcategory_id=subs["Grocery"].id, txn_date=date(Y, 12, 2), amount=700))
+    db.commit()
+    assert tc.post(f"/api/v2/migrate/{Y}/delete-classic", json=ok).status_code == 409  # not caught up
+    tc.post(f"/api/v2/migrate/{Y}/catch-up", json={"rows": []})
+
+    res = tc.post(f"/api/v2/migrate/{Y}/delete-classic", json=ok)
+    assert res.json() == {"year": Y, "has_classic": False, "has_new": True, "live_version": 2}
+    assert db.query(Transaction).count() == 0 and db.query(MonthlyBudget).count() == 0 and db.query(Income).count() == 0
+    assert db.query(Entry).count() == 6 and db.query(Subcategory).count() == 5  # items kept
+    assert db.get(BudgetYear, other_year.id) is not None
+    assert [(y["year"], y["version"]) for y in tc.get("/api/years").json()] == [(Y, 2)]
+    assert len(tc.get(f"/api/v2/years/{Y}/entries").json()) == 6

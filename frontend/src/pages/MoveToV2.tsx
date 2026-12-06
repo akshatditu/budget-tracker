@@ -20,7 +20,7 @@ const NEW = "new";
  * switch, roll back. Old 2026 is never changed here. */
 export default function MoveToV2() {
   const { data: status } = useMigrateStatus(YEAR);
-  const { data: verified } = useMigrateVerify(YEAR, !!status?.has_new);
+  const { data: verified } = useMigrateVerify(YEAR, !!status?.has_classic && !!status?.has_new);
   const actions = useMigrateActions(YEAR);
 
   if (!status) return null;
@@ -32,7 +32,11 @@ export default function MoveToV2() {
         until you delete it. Roll back removes the new copy and puts everything back as it is now.
       </p>
       {!status.has_classic ? (
-        <div className={card}>You don't have a classic {YEAR} to move.</div>
+        <div className={card}>
+          {status.has_new
+            ? `Classic ${YEAR} has been deleted. ${YEAR} now runs on the new budget.`
+            : `You don't have a classic ${YEAR} to move.`}
+        </div>
       ) : status.has_new ? (
         <CopyPanel liveVersion={status.live_version} result={verified} actions={actions} />
       ) : (
@@ -154,6 +158,8 @@ function CopyPanel({ liveVersion, result, actions }: {
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState(false);
   const open = (v: 1 | 2) => { pickVersion(YEAR, v); navigate("/dashboard"); };
+  // The sheet used for the copy (saved on this device); the server falls back to where items already went.
+  const catchUp = () => actions.catchUp.mutate(Object.values(JSON.parse(localStorage.getItem(sheetKey) ?? "{}")));
 
   return (
     <>
@@ -179,11 +185,24 @@ function CopyPanel({ liveVersion, result, actions }: {
       </div>
 
       <div className={card}>
-        <div className={cardTitle}>Roll back or re-sync</div>
+        <div className={cardTitle}>Catch up or roll back</div>
+        <div className={hint}>
+          Catch up copies transactions and income added to classic {YEAR} since the copy. Nothing in new {YEAR} changes.
+        </div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Button variant="outline" onClick={catchUp} disabled={actions.catchUp.isPending}>
+            {actions.catchUp.isPending ? "Catching up…" : "Catch up"}
+          </Button>
+          {actions.catchUp.data && (
+            <span className="text-sm text-dim">
+              Copied {actions.catchUp.data.entries} transactions and {actions.catchUp.data.incomes} income entries.
+            </span>
+          )}
+          {actions.catchUp.isError && <span className="text-sm" style={{ color: "var(--neg)" }}>{errorDetail(actions.catchUp.error) ?? "Catch up failed"}</span>}
+        </div>
         <div className={hint}>
           Roll back deletes the new copy and the categories it created that nothing else uses. Classic {YEAR} becomes the
-          main copy again. To pick up transactions added to classic {YEAR} since the copy, roll back and copy again with the
-          same sheet.
+          main copy again.
           {result && result.verify.logged_in_new > 0 && ` ${result.verify.logged_in_new} entries you logged in new ${YEAR} would be lost.`}
         </div>
         {confirm ? (
@@ -197,7 +216,61 @@ function CopyPanel({ liveVersion, result, actions }: {
           <Button variant="outline" onClick={() => setConfirm(true)}>Roll back</Button>
         )}
       </div>
+
+      <DeleteClassic liveVersion={liveVersion} result={result} actions={actions} />
     </>
+  );
+}
+
+/** The last step: delete classic 2026 for good, once new 2026 is the main copy and holds all of it. */
+function DeleteClassic({ liveVersion, result, actions }: {
+  liveVersion: 1 | 2; result?: MigrateResult; actions: ReturnType<typeof useMigrateActions>;
+}) {
+  const [exported, setExported] = useState(false);
+  const [backedUp, setBackedUp] = useState(false);
+  const [typed, setTyped] = useState("");
+  const phrase = `delete classic ${YEAR}`;
+  const copied = result?.verify.checks.filter((c) => c.label.endsWith("copied")) ?? [];
+  const allCopied = copied.length > 0 && copied.every((c) => c.ok);
+  const steps: [boolean, string][] = [
+    [liveVersion === 2, `New ${YEAR} is the main copy`],
+    [allCopied, `Every classic transaction and income entry is in new ${YEAR} (use Catch up if not)`],
+    [exported, `CSV of classic ${YEAR} downloaded`],
+    [backedUp, "Second database backup made"],
+  ];
+  const ready = steps.every(([ok]) => ok) && typed.trim().toLowerCase() === phrase;
+
+  return (
+    <div className={card}>
+      <div className={cardTitle}>Delete classic {YEAR}</div>
+      <div className={hint}>
+        Removes classic {YEAR}'s transactions, budgets and income for good. Your sections and items stay. After this, only
+        restoring a database backup brings it back.
+      </div>
+      <ul className="mb-3.5 space-y-1.5 text-sm">
+        {steps.map(([ok, label]) => (
+          <li key={label} className="flex items-center gap-2"><Mark ok={ok} />{label}</li>
+        ))}
+      </ul>
+      <div className="mb-3.5 flex flex-wrap items-center gap-3">
+        <a href={`/api/v2/migrate/${YEAR}/export.csv`} download onClick={() => setExported(true)}>
+          <Button variant="outline">Download CSV</Button>
+        </a>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={backedUp} onChange={(e) => setBackedUp(e.target.checked)} />
+          I've made a second Neon branch
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input className="max-w-xs" placeholder={`Type "${phrase}"`} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <Button variant="danger" disabled={!ready || actions.deleteClassic.isPending} onClick={() => actions.deleteClassic.mutate(typed)}>
+          {actions.deleteClassic.isPending ? "Deleting…" : `Delete classic ${YEAR}`}
+        </Button>
+      </div>
+      {actions.deleteClassic.isError && (
+        <p className="mt-2 text-sm" style={{ color: "var(--neg)" }}>{errorDetail(actions.deleteClassic.error) ?? "Delete failed"}</p>
+      )}
+    </div>
   );
 }
 

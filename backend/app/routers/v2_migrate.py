@@ -2,12 +2,13 @@
 copy, the check, rolling back, and switching which copy is live. The classic copy is
 never changed here; see services/v2_migrate.py."""
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models import V2_FIRST_YEAR, User
-from app.schemas import V2LiveIn, V2MigrateIn
+from app.schemas import V2DeleteClassicIn, V2LiveIn, V2MigrateIn
 from app.services import v2_migrate as svc
 from app.services.v2_defaults import ensure_default_categories
 
@@ -85,5 +86,35 @@ def rollback(year: int, db: Session = Depends(get_db), user: User = Depends(get_
 def set_live(year: int, payload: V2LiveIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     _check_year(year)
     svc.set_live(db, user, year, payload.version)
+    db.commit()
+    return _status(db, user, year)
+
+
+@router.post("/catch-up")
+def catch_up(year: int, payload: V2MigrateIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Copy classic transactions and income added since the copy; nothing in the new copy is lost."""
+    _check_year(year)
+    added = svc.catch_up(db, user, year, _rows(payload))
+    db.commit()
+    return added
+
+
+@router.get("/export.csv")
+def export_csv(year: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _check_year(year)
+    return Response(
+        svc.export_classic(db, user, year),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="classic-{year}.csv"'},
+    )
+
+
+@router.post("/delete-classic")
+def delete_classic(year: int, payload: V2DeleteClassicIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Delete classic `year` for good. Needs the new copy live and holding every classic transaction."""
+    _check_year(year)
+    if payload.confirm.strip().lower() != f"delete classic {year}":
+        raise HTTPException(400, f'Type "delete classic {year}" to confirm')
+    svc.delete_classic(db, user, year)
     db.commit()
     return _status(db, user, year)
