@@ -554,6 +554,15 @@ export const useMigrateActions = (year: number) => {
       mutationFn: () => api.post(`/v2/migrate/${year}/rollback`).then((r) => r.data),
       onSuccess: refresh,
     }),
+    catchUp: useMutation({
+      mutationFn: (rows: MigrateRow[]) =>
+        api.post<{ entries: number; incomes: number }>(`/v2/migrate/${year}/catch-up`, { rows }).then((r) => r.data),
+      onSuccess: refresh,
+    }),
+    deleteClassic: useMutation({
+      mutationFn: (confirm: string) => api.post(`/v2/migrate/${year}/delete-classic`, { confirm }).then((r) => r.data),
+      onSuccess: refresh,
+    }),
     setLive: useMutation({
       mutationFn: (version: 1 | 2) => api.post(`/v2/migrate/${year}/live`, { version }).then((r) => r.data),
       onSuccess: refresh,

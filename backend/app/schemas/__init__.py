@@ -472,3 +472,7 @@ class V2MigrateIn(BaseModel):
 
 class V2LiveIn(BaseModel):
     version: Literal[1, 2]
+
+
+class V2DeleteClassicIn(BaseModel):
+    confirm: str  # must be "delete classic <year>"
