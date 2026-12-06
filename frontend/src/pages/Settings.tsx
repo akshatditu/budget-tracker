@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useApp } from "../lib/AppContext";
 import { useTheme } from "../lib/theme";
 import { useMe, useUpdateMe, useYears } from "../api/hooks";
 import NewYearDialog from "../components/NewYearDialog";
 import { Button, Input, Field, Select } from "../components/ui";
 import { startTour } from "../lib/tour";
+import { V2_FIRST_YEAR } from "../types/api";
 
 const card = "rounded-[var(--radius)] border border-line bg-surface p-[17px] shadow-[var(--shadow)]";
 const cardTitle = "mb-3.5 text-[14px] font-extrabold tracking-tight";
@@ -20,6 +22,9 @@ export default function Settings() {
   const [currency, setCurrency] = useState("INR");
   const [newYear, setNewYear] = useState<number | string>(new Date().getFullYear() + 1);
   const [creating, setCreating] = useState<number | null>(null); // year open in the New year dialog
+  // Moving classic 2026 onto the new budget: offered to people already using the new budget.
+  const lastClassic = V2_FIRST_YEAR - 1;
+  const canMove = years.some((y) => y.year === lastClassic && y.version === 1) && years.some((y) => y.version === 2 && y.year >= V2_FIRST_YEAR);
 
   useEffect(() => {
     if (me) { setName(me.display_name); setCurrency(me.currency); }
@@ -93,6 +98,18 @@ export default function Settings() {
           <NewYearDialog year={creating} onClose={() => setCreating(null)} onCreated={(y) => { setCreating(null); setYear(y); }} />
         )}
       </div>
+
+      {canMove && (
+        <div className={card}>
+          <div className="mb-1.5 text-[14px] font-extrabold tracking-tight">Move {lastClassic} to the new budget</div>
+          <p className="text-[12.5px] font-semibold leading-snug text-dim">
+            Copy classic {lastClassic} into the new budget side by side. Classic {lastClassic} isn't changed, and you can roll back.
+          </p>
+          <div className="mt-3.5">
+            <Link to="/dashboard/move-to-new"><Button variant="outline">Open</Button></Link>
+          </div>
+        </div>
+      )}
 
       <div className={card}>
         <div className="mb-1.5 text-[14px] font-extrabold tracking-tight">Guided tour</div>

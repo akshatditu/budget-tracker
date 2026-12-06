@@ -371,6 +371,8 @@ class BudgetCategory(Base):
     is_investment: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set on a category created by moving a classic year onto v2; rolling that move back removes it.
+    migrated_for_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property
@@ -436,6 +438,9 @@ class Entry(Base):
     recurring_id: Mapped[int | None] = mapped_column(
         ForeignKey("recurring_payments.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # The classic transaction this entry was copied from (2026 moving onto v2). No FK: it
+    # outlives the classic year being deleted.
+    source_transaction_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -477,4 +482,6 @@ class IncomeEntry(Base):
     recurring_id: Mapped[int | None] = mapped_column(
         ForeignKey("recurring_payments.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # The classic income row this was copied from (2026 moving onto v2). No FK, as above.
+    source_income_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
