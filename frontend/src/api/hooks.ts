@@ -13,6 +13,9 @@ import type {
   BudgetCategory,
   BudgetCategoryCreate,
   BudgetCategoryUpdate,
+  MigrateResult,
+  MigrateRow,
+  MigrateStatus,
   V2Entry,
   V2Income,
   V2IncomeCreate,
@@ -524,6 +527,36 @@ export const useV2IncomeMutations = (year: number) => {
     remove: useMutation({
       mutationFn: (id: number) => api.delete(`/v2/years/${year}/income/${id}`),
       onSuccess: done,
+    }),
+  };
+};
+
+// ---- Moving a classic year onto v2 ----
+export const useMigrateStatus = (year: number) =>
+  useQuery({ queryKey: ["migrate", year], queryFn: () => get<MigrateStatus>(`/v2/migrate/${year}`) });
+
+export const useMigrateVerify = (year: number, enabled: boolean) =>
+  useQuery({ queryKey: ["migrate-verify", year], queryFn: () => get<MigrateResult>(`/v2/migrate/${year}/verify`), enabled });
+
+export const useMigrateActions = (year: number) => {
+  const qc = useQueryClient();
+  // A copy appearing, going away or going live changes the year list and every screen of that year.
+  const refresh = () => qc.invalidateQueries();
+  return {
+    dryRun: useMutation({
+      mutationFn: (rows: MigrateRow[]) => api.post<MigrateResult>(`/v2/migrate/${year}/dry-run`, { rows }).then((r) => r.data),
+    }),
+    run: useMutation({
+      mutationFn: (rows: MigrateRow[]) => api.post<MigrateResult>(`/v2/migrate/${year}/run`, { rows }).then((r) => r.data),
+      onSuccess: refresh,
+    }),
+    rollback: useMutation({
+      mutationFn: () => api.post(`/v2/migrate/${year}/rollback`).then((r) => r.data),
+      onSuccess: refresh,
+    }),
+    setLive: useMutation({
+      mutationFn: (version: 1 | 2) => api.post(`/v2/migrate/${year}/live`, { version }).then((r) => r.data),
+      onSuccess: refresh,
     }),
   };
 };

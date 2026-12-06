@@ -455,3 +455,20 @@ class V2IncomeOut(ORMModel):
     amount: float
     note: Optional[str]
     recurring: bool = False
+
+
+# --- Moving a classic year onto v2 (services/v2_migrate.py) ---
+class V2MigrateRow(BaseModel):
+    subcategory_id: int
+    category_id: Optional[int] = None  # an existing v2 category, or ...
+    new_name: Optional[str] = Field(default=None, max_length=80)  # ... a new one by name
+    is_investment: bool = False
+    archived: bool = False
+
+
+class V2MigrateIn(BaseModel):
+    rows: list[V2MigrateRow]
+
+
+class V2LiveIn(BaseModel):
+    version: Literal[1, 2]

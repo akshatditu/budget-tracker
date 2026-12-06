@@ -694,3 +694,61 @@ export interface V2IncomeCreate {
   amount: number;
   note?: string | null;
 }
+
+// ---- Moving a classic year onto v2 (/api/v2/migrate/{year}) ----
+/** One classic item on the mapping sheet and where it goes. */
+export interface MigrateProposalRow {
+  subcategory_id: number;
+  item: string;
+  section: string;
+  /** The item's section is an investment section. */
+  is_investment: boolean;
+  txns: number;
+  /** Suggested existing v2 category, or null with a suggested new category name. */
+  category_id: number | null;
+  new_name: string | null;
+}
+
+export interface MigrateStatus {
+  year: number;
+  has_classic: boolean;
+  has_new: boolean;
+  /** Which copy the app opens and recurring items post into. */
+  live_version: 1 | 2;
+  proposal: MigrateProposalRow[];
+}
+
+export interface MigrateRow {
+  subcategory_id: number;
+  category_id: number | null;
+  new_name: string | null;
+  is_investment: boolean;
+  /** New categories only: show in this year, hide from later years' pickers. */
+  archived: boolean;
+}
+
+export interface MigrateCheck {
+  label: string;
+  classic: number;
+  new: number;
+  ok: boolean;
+}
+
+export interface MigrateResult {
+  summary: {
+    categories: {
+      category_id: number; name: string; is_investment: boolean; new: boolean; archived: boolean;
+      entries: number; spent: number; budget: number; annual: number | null;
+    }[];
+    income_entries: number;
+    income: number;
+  };
+  verify: {
+    ok: boolean;
+    checks: MigrateCheck[];
+    months: { month: number; spent: MigrateCheck; invested: MigrateCheck; budget: MigrateCheck; income: MigrateCheck }[];
+    problems: string[];
+    /** Entries logged straight into the new copy (not copied from classic). */
+    logged_in_new: number;
+  };
+}
