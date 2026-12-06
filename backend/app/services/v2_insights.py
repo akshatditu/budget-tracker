@@ -30,7 +30,7 @@ MIN_ENTRIES_TO_PROJECT = 3  # with no history, only steady spending is projected
 POOL_AHEAD = 0.15  # annual pool used share ahead of the year's elapsed share by this much
 BIGGEST_SHARE = 0.20  # a single entry this big a share of the month's spend is worth naming
 GOOD_UNDER_SHARE = 0.75  # under budget in at least this share of budgeted categories
-MAX_INSIGHTS = 5
+MAX_INSIGHTS = 20  # Home lists every category that needs attention, with a count
 
 TONE_ORDER = {"bad": 0, "warn": 1, "info": 2, "good": 3}
 

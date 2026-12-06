@@ -1,61 +1,33 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, CalendarPlus, CheckCircle2, ChevronRight, Info, Repeat, TrendingDown, TrendingUp } from "lucide-react";
+import { CalendarPlus, Check, Repeat, TrendingDown, TrendingUp } from "lucide-react";
 import { useV2Insights } from "../../../api/hooks";
 import { money, MONTH_NAMES } from "../../../lib/format";
-import { colorHex } from "../../../lib/v2/colors";
-import type { BudgetCategory as V2Category, V2Insight, V2Insights, V2Year } from "../../../types/api";
-import { Card, ProgressBar } from "../../ui";
+import type { BudgetCategory, V2Insight, V2Insights, V2Year } from "../../../types/api";
 import CategoryTile from "../CategoryTile";
-import { Legend, PaceChart } from "./charts";
 
-const TONE = {
-  bad: { icon: AlertTriangle, color: "var(--neg)" },
-  warn: { icon: AlertTriangle, color: "var(--warn)" },
-  info: { icon: Info, color: "var(--info)" },
-  good: { icon: CheckCircle2, color: "var(--pos)" },
-} as const;
+/* Design tokens for the Home month view, built on the theme's variables so light and
+   dark both work. "over" is the design's burnt orange, "under" its deep teal. */
+const C = {
+  over: "color-mix(in srgb, var(--warn) 72%, var(--text))",
+  overBar: "var(--warn)",
+  overSoft: "color-mix(in srgb, var(--warn) 14%, var(--surface))",
+  under: "color-mix(in srgb, var(--accent) 72%, var(--text))",
+  track: "color-mix(in srgb, var(--accent) 9%, var(--surface2))",
+  soft: "var(--surface2)",
+  divider: "color-mix(in srgb, var(--border) 70%, transparent)",
+  violet: "var(--violet)",
+  violetSoft: "color-mix(in srgb, var(--violet) 14%, var(--surface))",
+  violetText: "color-mix(in srgb, var(--violet) 75%, var(--text))",
+};
+const CARD = "rounded-[20px] border border-line bg-surface p-[18px] lg:rounded-[22px] lg:p-6";
+const H2 = "text-[16px] font-extrabold lg:text-[17px]";
 
-/** One insight in plain words. */
-function insightText(i: V2Insight, name: (id: number | null) => string): string {
-  const amt = money(i.amount ?? 0);
-  const pct = Math.round(i.pct ?? 0);
-  switch (i.kind) {
-    case "over_budget": return `${name(i.category_id)} is ${amt} over budget.`;
-    case "heading_over": return `At this pace ${name(i.category_id)} ends about ${amt} over budget.`;
-    case "above_usual": return `${name(i.category_id)} is ${pct}% above your usual by now (${amt} more).`;
-    case "unplanned": return `${amt} went to ${i.count} unplanned ${i.count === 1 ? "category" : "categories"}.`;
-    case "pool_over": return `${name(i.category_id)} is ${amt} over its annual budget.`;
-    case "pool_burn": return `${name(i.category_id)} has used ${pct}% of its annual budget${i.months_left ? ` with ${i.months_left} ${i.months_left === 1 ? "month" : "months"} to go` : ""}.`;
-    case "recurring_changed": return `${name(i.category_id)}: a recurring payment went from ${money(i.previous ?? 0)} to ${amt}.`;
-    case "biggest": return `Biggest single spend: ${amt} on ${name(i.category_id)}.`;
-    case "under_budget": return `Within budget in ${i.count} of ${i.of} categories.`;
-    case "savings_up": return `You saved ${pct}% of income, up from ${Math.round(i.previous ?? 0)}% last month.`;
-  }
-}
+type ById = Map<number, BudgetCategory>;
+const nameOf = (byId: ById, id: number | null) => (id != null ? byId.get(id)?.name : undefined) ?? "A category";
 
-/** "+12%" / "-8%" against a comparison, or null when there's nothing to compare with. */
-const delta = (now: number, then: number | null) => (then == null || then <= 0 ? null : ((now - then) / then) * 100);
-
-function DeltaStat({ label, now, then }: { label: string; now: number; then: number | null }) {
-  const d = delta(now, then);
-  return (
-    <div className="rounded-[var(--radiusXs)] bg-surface2 px-3 py-2.5">
-      <p className="text-[10.5px] font-bold uppercase tracking-wide text-faint">{label}</p>
-      {d == null ? (
-        <p className="mt-0.5 text-[13px] font-bold text-dim">Not enough history</p>
-      ) : (
-        <p className="num mt-0.5 flex items-center gap-1 text-[16px] font-extrabold" style={{ color: d > 0 ? "var(--neg)" : "var(--pos)" }}>
-          {d > 0 ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
-          {d > 0 ? "+" : ""}{Math.round(d)}%
-          <span className="text-[12px] font-bold text-dim">({money(then ?? 0)})</span>
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Home's Month tab: the selected month at a glance, how it compares, and what's coming. */
-export default function MonthTab({ year, month, yv, byId }: { year: number; month: number; yv: V2Year; byId: Map<number, V2Category> }) {
+/** Home's Month tab: what's safe to spend, what needs attention, how it compares, where it went. */
+export default function MonthTab({ year, month, yv, byId }: { year: number; month: number; yv: V2Year; byId: ById }) {
   const { data: ins } = useV2Insights(year, month);
   const prev = month > 1 ? month - 1 : null;
   const name = MONTH_NAMES[month - 1];
@@ -63,226 +35,403 @@ export default function MonthTab({ year, month, yv, byId }: { year: number; mont
 
   if (!ins.created) {
     return (
-      <div className="space-y-4">
-        <div className="rounded-[var(--radius)] border border-line bg-surface p-6 text-center">
+      <div className="flex flex-col gap-3 lg:gap-5">
+        <div className={`${CARD} text-center`}>
           <CalendarPlus size={30} className="mx-auto text-faint" />
           <p className="mt-2 text-[17px] font-extrabold">{name} isn't planned yet</p>
           <p className="mx-auto mt-1 max-w-xs text-[13px] font-medium text-dim">Copy last month's budget or start fresh. Logging opens once it's created.</p>
-          <Link to={`/dashboard/budget/${month}`} className="mt-4 inline-flex rounded-[var(--radiusSm)] px-4 py-2 text-[13px] font-bold text-white" style={{ background: "var(--accent)" }}>
+          <Link to={`/dashboard/budget/${month}`} className="mt-4 inline-flex rounded-full px-5 py-2.5 text-[14px] font-bold text-white" style={{ background: "var(--accent)" }}>
             Plan {name}
           </Link>
         </div>
-        {prev && yv.months[prev - 1].created && <Recap year={year} month={prev} byId={byId} />}
+        {prev && yv.months[prev - 1].created && <Recap year={year} month={prev} yv={yv} byId={byId} />}
       </div>
     );
   }
   return <MonthBody ins={ins} yv={yv} byId={byId} />;
 }
 
-/** How an earlier month ended, shown under the plan card of a month not created yet. */
-function Recap({ year, month, byId }: { year: number; month: number; byId: Map<number, V2Category> }) {
+/** How the previous month ended, under the plan card of a month not created yet. */
+function Recap({ year, month, yv, byId }: { year: number; month: number; yv: V2Year; byId: ById }) {
   const { data: ins } = useV2Insights(year, month);
   if (!ins) return null;
-  const nm = (id: number | null) => (id != null ? byId.get(id)?.name : undefined) ?? "A category";
   return (
-    <Card title={`How ${MONTH_NAMES[month - 1]} ended`}>
-      <p className="num text-[20px] font-extrabold">{money(ins.spent)} <span className="text-[14px] text-dim">of {money(ins.budget)}</span></p>
-      <InsightList items={ins.insights} name={nm} />
-    </Card>
+    <>
+      <section className={CARD}>
+        <p className="text-[13px] font-bold text-dim lg:text-[14px]">How {MONTH_NAMES[month - 1]} ended</p>
+        <p className="mt-2 text-[32px] font-extrabold leading-none tracking-tight tabular-nums">{money(ins.spent)}</p>
+        <p className="mt-2 text-[14px] text-dim">spent of <strong className="tabular-nums text-ink">{money(ins.budget)}</strong></p>
+      </section>
+      <Attention ins={ins} yv={yv} byId={byId} />
+    </>
   );
 }
 
-function InsightList({ items, name }: { items: V2Insight[]; name: (id: number | null) => string }) {
-  if (items.length === 0) return <p className="text-[13px] font-medium text-dim">Nothing stands out yet.</p>;
+/* ---------- Needs attention ---------- */
+
+interface AttentionItem { categoryId: number; why: string; amount: string; sort: number }
+
+/** One row per category that needs a look, merging what the insights say about it. */
+function attentionItems(ins: V2Insights, yv: V2Year, byId: ById): AttentionItem[] {
+  const month = MONTH_NAMES[ins.month - 1];
+  const per = new Map<number, { reasons: string[]; amount: number; sort: number }>();
+  const add = (id: number, reason: string, amount: number, sort: number) => {
+    const cur = per.get(id);
+    if (cur) cur.reasons.push(reason);
+    else per.set(id, { reasons: [reason], amount, sort });
+  };
+  const by = (k: V2Insight["kind"]) => ins.insights.filter((i) => i.kind === k && i.category_id != null);
+  by("over_budget").forEach((i) => add(i.category_id!, `Over ${month} budget`, i.amount ?? 0, 0));
+  by("pool_over").forEach((i) => {
+    const id = i.category_id!;
+    if (per.has(id)) per.get(id)!.reasons.push(`also ${money(i.amount ?? 0)} over for ${yv.year}`);
+    else add(id, `Over its ${yv.year} budget`, i.amount ?? 0, 1);
+  });
+  by("heading_over").forEach((i) => add(i.category_id!, `Heading over ${month} budget at this pace`, i.amount ?? 0, 2));
+  by("above_usual").forEach((i) => add(i.category_id!, `${Math.round(i.pct ?? 0)}% above your usual by now`, i.amount ?? 0, 3));
+  ins.categories.filter((r) => r.budget == null && r.spent > 0).forEach((r) => add(r.category_id, `Unplanned in ${month}`, r.spent, 4));
+  const items: AttentionItem[] = [...per].map(([id, v]) => ({
+    categoryId: id, why: v.reasons.join(" · "), amount: `+${money(v.amount)}`, sort: v.sort,
+  }));
+  by("pool_burn").forEach((i) => {
+    if (!per.has(i.category_id!)) items.push({ categoryId: i.category_id!, why: `Using its ${yv.year} budget faster than the year`, amount: `${Math.round(i.pct ?? 0)}% used`, sort: 5 });
+  });
+  by("recurring_changed").forEach((i) => {
+    items.push({ categoryId: i.category_id!, why: `A recurring payment changed from ${money(i.previous ?? 0)}`, amount: money(i.amount ?? 0), sort: 6 });
+  });
+  return items.filter((i) => byId.has(i.categoryId)).sort((a, b) => a.sort - b.sort);
+}
+
+function Attention({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById }) {
+  const [open, setOpen] = useState(false);
+  const items = attentionItems(ins, yv, byId);
+  const shown = open ? items : items.slice(0, 3);
   return (
-    <ul className="space-y-2.5">
-      {items.map((i, k) => {
-        const t = TONE[i.tone];
-        return (
-          <li key={k} className="flex items-start gap-2.5 text-[13.5px] font-semibold">
-            <t.icon size={16} className="mt-0.5 shrink-0" style={{ color: t.color }} />
-            <span>{insightText(i, name)}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <section aria-label="Needs attention" className={`${CARD} min-w-0 lg:flex-1 lg:basis-[420px]`}>
+      <div className="flex items-center gap-2.5">
+        <h2 className={H2}>Needs attention</h2>
+        {items.length > 0 && (
+          <span className="rounded-full px-2 py-0.5 text-[12px] font-extrabold tabular-nums" style={{ background: C.overSoft, color: C.over }}>{items.length}</span>
+        )}
+      </div>
+      {items.length === 0 ? (
+        <p className="mt-3 flex items-center gap-2 text-[14px] text-dim"><Check size={16} style={{ color: "var(--accent)" }} /> Nothing needs a look right now.</p>
+      ) : (
+        <div className="mt-2 lg:mt-3.5">
+          {shown.map((a, k) => {
+            const c = byId.get(a.categoryId)!;
+            return (
+              <Link key={`${a.categoryId}-${k}`} to={`/dashboard/activity?category=${a.categoryId}`}
+                className="flex items-center gap-3 py-[11px] text-ink lg:gap-3.5 lg:py-3"
+                style={{ borderTop: `1px solid ${k === 0 ? "transparent" : C.divider}` }}>
+                <CategoryTile icon={c.icon} color={c.color} size={38} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold">{c.name}</span>
+                  <span className="mt-0.5 block text-[12.5px] text-dim lg:text-[13px]">{a.why}</span>
+                </span>
+                <span className="shrink-0 text-[14px] font-extrabold tabular-nums lg:text-[15px]" style={{ color: C.over }}>{a.amount}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      {items.length > 3 && (
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1.5 min-h-10 text-[14px] font-bold" style={{ color: "var(--accent)" }}>
+          {open ? "Show less" : `Show ${items.length - 3} more`}
+        </button>
+      )}
+    </section>
   );
 }
 
-function MonthBody({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: Map<number, V2Category> }) {
-  const m = ins.month;
-  const name = MONTH_NAMES[m - 1];
-  const nm = (id: number | null) => (id != null ? byId.get(id)?.name : undefined) ?? "A category";
-  const investBudget = yv.categories.filter((c) => byId.get(c.category_id)?.is_investment).reduce((a, c) => a + c.budget_by_month[m - 1], 0);
-  const leftToBudget = ins.income - ins.budget - investBudget;
-  const safe = ins.safe_to_spend;
-  const saved = yv.categories
-    .filter((c) => byId.get(c.category_id)?.is_investment && (c.spent_by_month[m - 1] > 0 || c.budget_by_month[m - 1] > 0))
-    .map((c) => ({ c: byId.get(c.category_id)!, spent: c.spent_by_month[m - 1], budget: c.budget_by_month[m - 1] }));
-  const maxBar = Math.max(...ins.categories.map((r) => Math.max(r.spent, r.budget ?? 0)), 1);
+/* ---------- Compared with usual ---------- */
+
+const pctDelta = (now: number, then: number | null) => (then == null || then <= 0 ? null : ((now - then) / then) * 100);
+
+/** "a little more than November" / "well under your 3-month average". */
+function phrase(d: number | null, what: string): string | null {
+  if (d == null) return null;
+  if (Math.abs(d) < 5) return `about the same as ${what}`;
+  if (d > 0) return `${d > 15 ? "well above" : "a little more than"} ${what}`;
+  return `${d < -15 ? "well under" : "a little less than"} ${what}`;
+}
+
+function Compared({ ins, byId }: { ins: V2Insights; byId: ById }) {
+  const lastName = MONTH_NAMES[(ins.month + 10) % 12];
+  const dLast = pctDelta(ins.spent, ins.compare.last_month);
+  const dAvg = pctDelta(ins.spent, ins.compare.average);
+  const n = ins.compare.average_months || 3;
+  const parts = [phrase(dLast, lastName), phrase(dAvg, `your ${n}-month average`)].filter(Boolean) as string[];
+  const summary = parts.length ? `${parts.join(", ")}.` : "Not enough history to compare yet.";
+  const byDay = ins.is_current ? `, by day ${ins.day}` : "";
   const movers = ins.categories
     .map((r) => ({ r, base: r.average ?? r.last_month }))
     .filter((x) => x.base != null && Math.abs(x.r.spent - x.base) >= 1)
     .sort((a, b) => Math.abs(b.r.spent - b.base!) - Math.abs(a.r.spent - a.base!))
     .slice(0, 3);
-  const upcoming = ins.upcoming.filter((u) => !u.is_investment);
-  const daysLabel = ins.is_current ? `by day ${ins.day}` : "for the month";
+
+  const stat = (label: string, d: number | null, sub: string) => (
+    <div className="rounded-[12px] px-3 py-3 lg:rounded-[14px] lg:px-4 lg:py-3.5" style={{ background: C.soft }}>
+      <div className="text-[11.5px] font-bold text-dim lg:text-[12px]">{label}</div>
+      {d == null ? (
+        <div className="mt-1 text-[14px] font-bold text-dim">No history yet</div>
+      ) : (
+        <div className="mt-1 flex items-center gap-1 text-[22px] font-extrabold tabular-nums lg:mt-1.5 lg:text-[24px]" style={{ color: d > 0 ? C.over : C.under }}>
+          {d > 0 ? "+" : "−"}{Math.abs(Math.round(d))}%
+        </div>
+      )}
+      <div className="text-[12px] tabular-nums text-dim lg:text-[13px]">{sub}</div>
+    </div>
+  );
 
   return (
-    <div className="space-y-4">
-      {/* A. Pulse + B. Safe to spend */}
-      <div className="rounded-[var(--radius)] border border-line bg-surface p-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[12px] font-bold uppercase tracking-wide text-faint">{name} spent</p>
-            <p className="num mt-1 text-[28px] font-extrabold">{money(ins.spent)} <span className="text-[15px] text-dim">of {money(ins.budget)}</span></p>
-          </div>
-          {safe && (
-            <div className="w-full rounded-[var(--radiusSm)] px-3.5 py-2 sm:w-auto sm:text-right" style={{ background: "color-mix(in srgb, var(--accent) 12%, transparent)" }}>
-              <p className="text-[10.5px] font-bold uppercase tracking-wide" style={{ color: "var(--accent)" }}>Safe to spend</p>
-              <p className="num text-[20px] font-extrabold" style={{ color: safe.left < 0 ? "var(--neg)" : "var(--accent)" }}>
-                {money(safe.per_day)}<span className="text-[12px] font-bold"> /day</span>
-              </p>
-              <p className="text-[11px] font-semibold text-dim">
-                {safe.left < 0 ? `${money(-safe.left)} over plan` : `${money(safe.left)} for ${safe.days_left} ${safe.days_left === 1 ? "day" : "days"}`}
-                {safe.upcoming > 0 && ` after ${money(safe.upcoming)} recurring`}
-              </p>
-            </div>
-          )}
-        </div>
-        <div className="mt-2.5"><ProgressBar value={ins.spent} max={ins.budget} /></div>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          {[["Income", ins.income], ["Invested", ins.invested], ["Left to budget", leftToBudget]].map(([label, v]) => (
-            <div key={label as string} className="rounded-[var(--radiusXs)] bg-surface2 px-1 py-2">
-              <p className="text-[10.5px] font-bold uppercase tracking-wide text-faint">{label}</p>
-              <p className={`num text-[14px] font-extrabold ${(v as number) < 0 ? "text-neg" : ""}`}>{money(v as number)}</p>
-            </div>
-          ))}
-        </div>
+    <section aria-label="Compared with usual" className={`${CARD} flex min-w-0 flex-col gap-3 lg:flex-1 lg:basis-[420px] lg:gap-4`}>
+      <div>
+        <h2 className={H2}>Compared with usual</h2>
+        <p className="mt-1 text-[13px] text-dim first-letter:uppercase lg:text-[14px]">{summary}</p>
       </div>
-
-      {/* J. Insights */}
-      <Card title="What stands out">
-        <InsightList items={ins.insights} name={nm} />
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* C. Pace */}
-        <Card title="Spending pace">
-          <PaceChart thisMonth={ins.pace.this_month} lastMonth={ins.pace.last_month} budget={ins.budget} daysInMonth={ins.days_in_month} />
-          <Legend items={[
-            { name: "This month", color: "var(--accent)" },
-            { name: "Even pace to budget", color: "var(--dim)", dashed: true },
-            ...(ins.pace.last_month ? [{ name: "Last month", color: "var(--faint)" }] : []),
-          ]} />
-        </Card>
-
-        {/* D. Compared with */}
-        <Card title={`Compared with usual, ${daysLabel}`}>
-          <div className="grid grid-cols-2 gap-2">
-            <DeltaStat label="vs last month" now={ins.spent} then={ins.compare.last_month} />
-            <DeltaStat label={`vs ${ins.compare.average_months || 3}-month avg`} now={ins.spent} then={ins.compare.average} />
-          </div>
-          {movers.length > 0 && (
-            <div className="mt-4">
-              <p className="mb-2 text-[11.5px] font-extrabold uppercase tracking-wide text-faint">Biggest changes</p>
-              <div className="space-y-2">
-                {movers.map(({ r, base }) => {
-                  const c = byId.get(r.category_id);
-                  const up = r.spent > base!;
-                  return (
-                    <div key={r.category_id} className="flex items-center gap-2.5">
-                      {c && <CategoryTile icon={c.icon} color={c.color} size={26} />}
-                      <span className="flex-1 truncate text-[13px] font-bold">{c?.name}</span>
-                      <span className="num text-[12.5px] font-bold" style={{ color: up ? "var(--neg)" : "var(--pos)" }}>
-                        {up ? "+" : "-"}{money(Math.abs(r.spent - base!))}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </Card>
+      <div className="grid grid-cols-2 gap-2 lg:gap-3">
+        {stat(`vs ${lastName}${byDay}`, dLast, ins.compare.last_month == null ? "" : `${money(ins.compare.last_month)} last month`)}
+        {stat(`vs ${n}-month average`, dAvg, ins.compare.average == null ? "" : `${money(ins.compare.average)} usual`)}
       </div>
-
-      {/* E. Categories */}
-      <Card title="Where it went">
-        {ins.categories.length === 0 && <p className="text-[13px] font-medium text-dim">No spending yet.</p>}
-        <div className="space-y-1">
-          {ins.categories.map((r) => {
-            const c = byId.get(r.category_id);
-            if (!c) return null;
-            const over = r.budget != null && r.spent > r.budget;
+      {movers.length > 0 && (
+        <div>
+          <div className="hidden text-[12px] font-bold text-dim lg:block">Biggest changes</div>
+          {movers.map(({ r, base }) => {
+            const up = r.spent > base!;
             return (
-              <Link key={r.category_id} to={`/dashboard/activity?category=${r.category_id}`}
-                className="-mx-2 flex items-center gap-3 rounded-[var(--radiusXs)] px-2 py-2 hover:bg-surface2">
-                <CategoryTile icon={c.icon} color={c.color} size={32} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[13.5px] font-bold">{c.name}</span>
-                    <span className="num shrink-0 text-[12.5px] font-bold">
-                      {money(r.spent)}{" "}
-                      <span className={over ? "text-neg" : "text-dim"}>
-                        {r.budget == null ? "· unplanned" : over ? `· ${money(r.spent - r.budget)} over` : `/ ${money(r.budget)}`}
-                      </span>
-                    </span>
-                  </div>
-                  {/* Spent bar in the category's colour; the tick marks its budget. */}
-                  <div className="relative mt-1.5 h-2 rounded-full bg-surface2">
-                    <div className="h-full rounded-full" style={{ width: `${(r.spent / maxBar) * 100}%`, background: over ? "var(--neg)" : colorHex(c.color) }} />
-                    {r.budget != null && r.budget > 0 && <div className="absolute -top-0.5 h-3 w-0.5 rounded-full bg-ink" style={{ left: `calc(${(r.budget / maxBar) * 100}% - 1px)` }} />}
-                  </div>
-                </div>
-                <ChevronRight size={15} className="shrink-0 text-faint" />
-              </Link>
+              <div key={r.category_id} className="flex items-center justify-between gap-3 py-2 text-[13.5px] lg:py-[9px] lg:text-[14px]" style={{ borderTop: `1px solid ${C.divider}` }}>
+                <span className="truncate font-semibold">{nameOf(byId, r.category_id)}</span>
+                <span className="font-extrabold tabular-nums" style={{ color: up ? C.over : C.under }}>{up ? "+" : "−"}{money(Math.abs(r.spent - base!))}</span>
+              </div>
             );
           })}
         </div>
-        {saved.length > 0 && (
-          <div className="mt-4 border-t border-line pt-3.5">
-            <p className="mb-2 text-[12px] font-extrabold uppercase tracking-wide text-faint">Saved & invested</p>
-            {saved.map((s) => (
-              <div key={s.c.id} className="mt-2 flex items-center gap-3">
-                <CategoryTile icon={s.c.icon} color={s.c.color} size={28} />
-                <span className="flex-1 text-[13px] font-bold">{s.c.name}</span>
-                <span className="num text-[12.5px] font-bold">{money(s.spent)} <span className="text-dim">/ {money(s.budget)}</span></span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+      )}
+    </section>
+  );
+}
 
-      {/* H. Upcoming recurring */}
-      {ins.is_current && (
-        <Card title="Still due this month">
-          {upcoming.length === 0 ? (
-            <p className="text-[13px] font-medium text-dim">No recurring payments left this month.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {upcoming.map((u, k) => {
-                const c = u.category_id != null ? byId.get(u.category_id) : undefined;
-                return (
-                  <div key={k} className="flex items-center gap-3">
-                    {c ? <CategoryTile icon={c.icon} color={c.color} size={30} /> : <Repeat size={18} className="text-faint" />}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13.5px] font-bold">{u.name}</p>
-                      <p className="text-[11.5px] font-semibold text-dim">
-                        {new Date(`${u.date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                        {c ? ` · ${c.name}` : ""}
-                      </p>
-                    </div>
-                    <span className="num text-[13.5px] font-extrabold">{money(u.amount)}</span>
-                  </div>
-                );
-              })}
-              <div className="flex justify-between border-t border-line pt-2.5 text-[13px] font-extrabold">
-                <span>Total</span>
-                <span className="num">{money(upcoming.reduce((a, u) => a + u.amount, 0))}</span>
-              </div>
+/* ---------- Where it went ---------- */
+
+function WhereItWent({ ins, byId }: { ins: V2Insights; byId: ById }) {
+  const [open, setOpen] = useState(false);
+  const rows = ins.categories.filter((r) => byId.has(r.category_id));
+  const used = rows.filter((r) => r.spent > 0);
+  const untouched = rows.filter((r) => r.spent === 0 && r.budget != null);
+  return (
+    <section aria-label={`Where ${MONTH_NAMES[ins.month - 1]} went`} className={`${CARD} min-w-0 lg:flex-[2_1_520px]`}>
+      <div className="flex flex-col gap-0.5 lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-between lg:gap-3">
+        <h2 className={H2}>Where {MONTH_NAMES[ins.month - 1]} went</h2>
+        <span className="text-[13px] text-dim">{used.length} of {rows.length} categories used so far</span>
+      </div>
+      {used.length === 0 && <p className="mt-3 text-[14px] text-dim">No spending yet.</p>}
+      <div className="mt-2 lg:mt-2.5">
+        {used.map((r, k) => {
+          const c = byId.get(r.category_id)!;
+          const unplanned = r.budget == null;
+          const over = !unplanned && r.spent > r.budget!;
+          const pct = unplanned || !(r.budget! > 0) ? 100 : Math.min(r.spent / r.budget!, 1) * 100;
+          const bar = over || unplanned ? C.overBar : "var(--accent)";
+          const subColor = over || unplanned ? C.over : "var(--dim)";
+          const subShort = unplanned ? "Unplanned" : over ? `${money(r.spent - r.budget!)} over` : `of ${money(r.budget!)}`;
+          const subLong = unplanned ? "Unplanned this month" : over ? `${money(r.spent - r.budget!)} over ${money(r.budget!)} budget` : `of ${money(r.budget!)}`;
+          return (
+            <Link key={r.category_id} to={`/dashboard/activity?category=${r.category_id}`}
+              className="flex items-center gap-3 py-[11px] text-ink lg:gap-3.5 lg:py-3" style={{ borderTop: `1px solid ${k === 0 ? "transparent" : C.divider}` }}>
+              <CategoryTile icon={c.icon} color={c.color} size={38} />
+              <span className="flex min-w-0 flex-1 flex-col gap-[7px] lg:gap-2">
+                <span className="flex justify-between gap-2">
+                  <span className="truncate text-[14.5px] font-bold lg:text-[15px]">{c.name}</span>
+                  <span className="text-[14.5px] font-extrabold tabular-nums lg:hidden">{money(r.spent)}</span>
+                </span>
+                <span className="block h-[5px] overflow-hidden rounded-full lg:h-1.5" style={{ background: C.track }}>
+                  <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: bar }} />
+                </span>
+                <span className="text-[12px] font-semibold tabular-nums lg:hidden" style={{ color: subColor }}>{subLong}</span>
+              </span>
+              <span className="hidden w-[120px] shrink-0 text-right lg:block">
+                <span className="block text-[15px] font-extrabold tabular-nums">{money(r.spent)}</span>
+                <span className="mt-0.5 block text-[12.5px] font-semibold tabular-nums" style={{ color: subColor }}>{subShort}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+      {untouched.length > 0 && (
+        <div className="mt-1.5 pt-1 lg:pt-3" style={{ borderTop: `1px solid ${C.divider}` }}>
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className="min-h-10 text-[14px] font-bold" style={{ color: "var(--accent)" }}>
+            {open ? "Hide untouched categories" : `Show ${untouched.length} untouched ${untouched.length === 1 ? "category" : "categories"}`}
+          </button>
+          {open && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5 pb-1 lg:gap-2">
+              {untouched.map((r) => (
+                <span key={r.category_id} className="rounded-full px-2.5 py-1.5 text-[12.5px] font-semibold tabular-nums lg:px-3 lg:text-[13px]" style={{ background: C.soft, color: "var(--dim)" }}>
+                  {nameOf(byId, r.category_id)} · {money(r.budget!)}
+                </span>
+              ))}
             </div>
           )}
-        </Card>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Saved this month ---------- */
+
+function Saved({ month, yv, byId }: { month: number; yv: V2Year; byId: ById }) {
+  const rows = yv.categories
+    .filter((c) => byId.get(c.category_id)?.is_investment && (c.spent_by_month[month - 1] > 0 || c.budget_by_month[month - 1] > 0))
+    .map((c) => ({ c: byId.get(c.category_id)!, spent: c.spent_by_month[month - 1], budget: c.budget_by_month[month - 1] }))
+    .sort((a, b) => b.budget - a.budget);
+  if (rows.length === 0) return null;
+  const saved = rows.reduce((a, r) => a + r.spent, 0);
+  const planned = rows.reduce((a, r) => a + r.budget, 0);
+  return (
+    <section aria-label="Saved this month" className={`${CARD} flex min-w-0 flex-col gap-2 lg:flex-[1_1_300px] lg:gap-4`}>
+      <div>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className={H2}>Saved this month</h2>
+          {planned > 0 && <span className="text-[13px] tabular-nums text-dim lg:hidden">of {money(planned)}</span>}
+        </div>
+        <div className="mt-1.5 text-[28px] font-extrabold tabular-nums tracking-tight lg:mt-2.5 lg:text-[32px]">{money(saved)}</div>
+        {planned > 0 && <div className="hidden text-[14px] tabular-nums text-dim lg:block">of {money(planned)} planned</div>}
+        <div className="mt-2.5 h-2 overflow-hidden rounded-full lg:mt-3" style={{ background: C.violetSoft }}>
+          <div className="h-full rounded-full" style={{ width: `${planned > 0 ? Math.min(saved / planned, 1) * 100 : 100}%`, background: C.violet }} />
+        </div>
+      </div>
+      <div>
+        {rows.map((r) => {
+          const done = r.budget > 0 && r.spent >= r.budget;
+          return (
+            <div key={r.c.id} className="flex items-center justify-between gap-2.5 py-[9px] lg:py-2.5" style={{ borderTop: `1px solid ${C.divider}` }}>
+              <span className="truncate text-[14px] font-bold">{r.c.name}</span>
+              <span className="shrink-0 rounded-full px-2 py-0.5 text-[12.5px] font-bold tabular-nums lg:text-[13px]"
+                style={done ? { background: C.violetSoft, color: C.violetText } : { background: C.soft, color: "var(--dim)" }}>
+                {money(r.spent)} of {money(r.budget)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ---------- The month ---------- */
+
+function MonthBody({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById }) {
+  const name = MONTH_NAMES[ins.month - 1];
+  const safe = ins.safe_to_spend;
+  const left = safe ? safe.left : ins.budget - ins.spent;
+  const spentPct = ins.budget > 0 ? Math.min(ins.spent / ins.budget, 1) * 100 : ins.spent > 0 ? 100 : 0;
+  const pacePct = ins.days_in_month ? (ins.day / ins.days_in_month) * 100 : 0;
+  const expected = (ins.budget * pacePct) / 100;
+  const ahead = ins.spent - expected;
+  // Which categories put the month ahead of an even pace.
+  const drivers = ins.categories
+    .filter((r) => r.budget != null && byId.has(r.category_id))
+    .map((r) => ({ name: byId.get(r.category_id)!.name, by: r.spent - (r.budget! * pacePct) / 100 }))
+    .filter((d) => d.by > 0)
+    .sort((a, b) => b.by - a.by)
+    .slice(0, 2)
+    .map((d) => d.name)
+    .join(" and ");
+  const isAhead = ins.is_current ? ahead > 0 : ins.spent > ins.budget;
+  const panelBg = isAhead ? C.overSoft : "color-mix(in srgb, var(--accent) 10%, var(--surface))";
+  const panelRule = isAhead ? "color-mix(in srgb, var(--warn) 22%, var(--surface))" : "color-mix(in srgb, var(--accent) 20%, var(--surface))";
+  const upcoming = ins.upcoming.filter((u) => !u.is_investment);
+  const fmtDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+  const paceTitle = !ins.is_current ? (isAhead ? "Finished over budget" : "Finished within budget")
+    : isAhead ? "Running ahead of pace" : "On or under pace";
+  const paceText = !ins.is_current
+    ? <>{name} ended at <strong className="tabular-nums text-ink">{money(ins.spent)}</strong> of {money(ins.budget)}{isAhead ? <>, <strong className="tabular-nums text-ink">{money(ins.spent - ins.budget)} over</strong></> : null}.</>
+    : isAhead
+      ? <>By day {ins.day} you'd usually be at <span className="tabular-nums">{money(expected)}</span>. You're <strong className="tabular-nums text-ink">{money(ahead)} ahead</strong>{drivers ? `, mostly from ${drivers}` : ""}.</>
+      : <>By day {ins.day} even pace is <span className="tabular-nums">{money(expected)}</span>. You're <strong className="tabular-nums text-ink">{money(-ahead)} under</strong>.</>;
+  const mobileNote = !ins.is_current ? paceText
+    : isAhead
+      ? <><strong className="text-ink">{money(ahead)} ahead of pace.</strong> Even pace by day {ins.day} is <span className="tabular-nums">{money(expected)}</span>.{drivers ? ` ${drivers} came in high.` : ""}</>
+      : <><strong className="text-ink">{money(-ahead)} under pace.</strong> Even pace by day {ins.day} is <span className="tabular-nums">{money(expected)}</span>.</>;
+
+  return (
+    <div className="flex flex-col gap-3 lg:gap-5">
+      {/* Safe to spend + pace */}
+      <section aria-label="Safe to spend" className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 lg:flex-row lg:flex-wrap lg:gap-7 lg:rounded-[22px] lg:p-7">
+        <div className="flex min-w-0 flex-col gap-4 lg:flex-[2_1_440px] lg:gap-5">
+          <div>
+            <div className="text-[13px] font-bold text-dim lg:text-[14px]">{ins.is_current ? `Safe to spend in ${name}` : `Left from ${name}'s budget`}</div>
+            <div className="mt-2 text-[44px] font-extrabold leading-none tracking-[-0.03em] tabular-nums lg:mt-2.5 lg:text-[60px]"
+              style={left < 0 ? { color: C.over } : undefined}>
+              {left < 0 ? "−" : ""}{money(Math.abs(left))}
+            </div>
+            {safe && (
+              <div className="mt-2 text-[14.5px] text-dim lg:mt-2.5 lg:text-[16px]">
+                <strong className="tabular-nums text-ink">{money(safe.per_day)} a day</strong> for <span className="hidden lg:inline">the next </span>{safe.days_left} {safe.days_left === 1 ? "day" : "days"}
+                {safe.upcoming > 0 && <>, after {money(safe.upcoming)} still due</>}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-col gap-2 lg:gap-2.5">
+            <div role="img" aria-label={`${money(ins.spent)} of ${money(ins.budget)} spent${ins.is_current ? `; even pace by today is ${money(expected)}` : ""}`}
+              className="relative h-2.5 rounded-full lg:h-3" style={{ background: C.track }}>
+              <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${spentPct}%`, background: ins.spent > ins.budget ? C.overBar : "var(--accent)" }} />
+              {ins.is_current && <div className="absolute -inset-y-1 w-0.5 rounded-sm bg-ink lg:-inset-y-[5px]" style={{ left: `${pacePct}%` }} />}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-dim lg:text-[14px]">
+              <span><strong className="tabular-nums text-ink">{money(ins.spent)}</strong> spent</span>
+              {ins.is_current && <span className="hidden items-center gap-1.5 lg:flex"><span className="h-3 w-0.5 rounded-sm bg-ink" />Even pace by today</span>}
+              <span><span className="lg:hidden">of</span><span className="hidden lg:inline">Budget</span> <strong className="tabular-nums text-ink">{money(ins.budget)}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile: a short pace note. Desktop: the pace panel with income and invested. */}
+        <div className="flex items-start gap-3 rounded-[14px] p-3.5 lg:hidden" style={{ background: panelBg }}>
+          <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] bg-surface" style={{ color: isAhead ? C.over : C.under }}>
+            {isAhead ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+          </span>
+          <p className="text-[13.5px] leading-normal text-dim">{mobileNote}</p>
+        </div>
+        <div className="hidden min-w-0 flex-col justify-between gap-[18px] rounded-2xl p-[22px] lg:flex lg:flex-[1_1_280px]" style={{ background: panelBg }}>
+          <div className="flex flex-col gap-2">
+            <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-surface" style={{ color: isAhead ? C.over : C.under }}>
+              {isAhead ? <TrendingUp size={18} /> : <TrendingDown size={18} />}
+            </span>
+            <div className="text-[17px] font-extrabold">{paceTitle}</div>
+            <p className="text-[14px] leading-[1.55] text-dim">{paceText}</p>
+          </div>
+          <div className="flex gap-5 pt-3.5 text-[13px] text-dim" style={{ borderTop: `1px solid ${panelRule}` }}>
+            <span>Income <strong className="mt-0.5 block text-[15px] tabular-nums text-ink">{money(ins.income)}</strong></span>
+            <span>Invested <strong className="mt-0.5 block text-[15px] tabular-nums text-ink">{money(ins.invested)}</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start lg:gap-5">
+        <Attention ins={ins} yv={yv} byId={byId} />
+        <Compared ins={ins} byId={byId} />
+      </div>
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start lg:gap-5">
+        <WhereItWent ins={ins} byId={byId} />
+        <Saved month={ins.month} yv={yv} byId={byId} />
+      </div>
+
+      {ins.is_current && (
+        upcoming.length === 0 ? (
+          <p className="flex items-center gap-2 px-1 text-[14px] text-dim"><Check size={18} strokeWidth={2.2} style={{ color: "var(--accent)" }} />No recurring payments left this month.</p>
+        ) : (
+          <p className="flex items-start gap-2 px-1 text-[14px] text-dim">
+            <Repeat size={17} className="mt-0.5 shrink-0" style={{ color: "var(--accent)" }} />
+            <span>
+              <strong className="tabular-nums text-ink">{money(upcoming.reduce((a, u) => a + u.amount, 0))}</strong> still due this month:{" "}
+              {upcoming.map((u) => `${u.name} on ${fmtDay(u.date)}`).join(", ")}.
+            </span>
+          </p>
+        )
       )}
     </div>
   );

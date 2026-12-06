@@ -21,16 +21,21 @@ export default function Home() {
 
   const show = (v: View) => setParams(v === "year" ? { view: "year" } : {}, { replace: true });
   const seg = (value: View, text: string) => (
-    <button onClick={() => show(value)} className="flex-1 rounded-[var(--radiusXs)] px-4 py-1.5 text-[13px] font-bold"
-      style={view === value ? { background: "var(--surface)", color: "var(--ink)", boxShadow: "0 1px 3px rgba(0,0,0,.12)" } : { color: "var(--dim)" }}>
+    <button onClick={() => show(value)} aria-current={view === value ? "page" : undefined}
+      className="flex min-h-10 items-center justify-center rounded-[10px] px-[22px] text-[14px] lg:text-[15px]"
+      style={view === value
+        ? { background: "var(--surface)", color: "var(--text)", fontWeight: 800, boxShadow: "0 1px 2px rgba(22,33,30,.12)" }
+        : { color: "var(--dim)", fontWeight: 700 }}>
       {text}
     </button>
   );
 
   return (
-    <div className="space-y-4 pb-6">
-      <div className="hidden lg:block"><h1 className="text-[26px] font-extrabold tracking-tight">Home</h1></div>
-      <div className="flex rounded-[var(--radiusSm)] bg-surface2 p-1 sm:w-64">{seg("month", MONTH_NAMES[month - 1])}{seg("year", String(year))}</div>
+    <div className="flex flex-col gap-3 pb-6 lg:gap-5">
+      <nav aria-label="Home view" className="grid grid-cols-2 rounded-[14px] p-1 lg:flex lg:w-fit"
+        style={{ background: "color-mix(in srgb, var(--accent) 7%, var(--surface2))" }}>
+        {seg("month", MONTH_NAMES[month - 1])}{seg("year", String(year))}
+      </nav>
       {view === "month"
         ? <MonthTab year={year} month={month} yv={yv} byId={byId} />
         : <YearTab yv={yv} byId={byId} onPickMonth={(m) => { setMonth(m); show("month"); }} />}

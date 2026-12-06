@@ -1,6 +1,6 @@
 /** Charts for the v2 Home page. Colours come from the app's CSS variables (and category
  *  colours), so every theme works without chart-specific code. */
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { money, moneyChart, MONTH_SHORT, type ChartValue } from "../../../lib/format";
 
 const TICK = { fill: "var(--dim)", fontSize: 11, fontFamily: "var(--font-num)" };
@@ -23,47 +23,6 @@ const tick = (v: number): string => {
   if (abs >= 1e3) return unit(abs / 1e3, "K");
   return `${sign}₹${Math.round(abs)}`;
 };
-
-/** Cumulative spending through the month: actual (solid), an even pace to the budget
- *  (dashed) and last month (faint). */
-export function PaceChart({ thisMonth, lastMonth, budget, daysInMonth }: {
-  thisMonth: number[];
-  lastMonth: number[] | null;
-  budget: number;
-  daysInMonth: number;
-}) {
-  const data = Array.from({ length: daysInMonth }, (_, i) => ({
-    day: i + 1,
-    actual: thisMonth[i],
-    ideal: budget > 0 ? (budget * (i + 1)) / daysInMonth : undefined,
-    last: lastMonth?.[i],
-  }));
-  const names: Record<string, string> = { actual: "This month", ideal: "Even pace", last: "Last month" };
-  return (
-    <ResponsiveContainer width="100%" height={200}>
-      <ComposedChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: 6 }}>
-        <defs>
-          <linearGradient id="paceFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.22} />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="day" axisLine={false} tickLine={false} tick={TICK} interval="preserveStartEnd" />
-        <YAxis axisLine={false} tickLine={false} tick={TICK} tickFormatter={tick} width={52} />
-        <Tooltip
-          contentStyle={TOOLTIP_STYLE}
-          labelStyle={TOOLTIP_LABEL}
-          labelFormatter={(d) => `Day ${d}`}
-          formatter={(v: ChartValue, name: string) => [moneyChart(v), names[name] ?? name]}
-        />
-        <Line dataKey="last" type="monotone" stroke="var(--faint)" strokeWidth={1.5} dot={false} connectNulls={false} />
-        <Line dataKey="ideal" type="linear" stroke="var(--dim)" strokeWidth={1.5} strokeDasharray="5 4" dot={false} />
-        <Area dataKey="actual" type="monotone" stroke="var(--accent)" strokeWidth={2.5} fill="url(#paceFill)" dot={false} connectNulls={false} />
-      </ComposedChart>
-    </ResponsiveContainer>
-  );
-}
 
 export interface TrendSeries {
   key: string;
