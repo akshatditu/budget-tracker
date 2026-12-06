@@ -62,6 +62,8 @@ export interface Year {
   year: number;
   /** 1 = classic sections app (2026 and earlier), 2 = flat-category v2 (2027+). */
   version: 1 | 2;
+  /** A year with a classic and a v2 copy (2026 while it moves onto v2) opens on its live one. */
+  live: boolean;
 }
 
 /** First year that runs on v2 (flat categories). Mirrors backend `V2_FIRST_YEAR`. */

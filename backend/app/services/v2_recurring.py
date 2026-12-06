@@ -30,7 +30,9 @@ def post_due(db: Session, user: User, today: date) -> int:
         .with_for_update()
     ).all()
     years = {y: (yid, v) for y, yid, v in db.execute(
-        select(BudgetYear.year, BudgetYear.id, BudgetYear.version).where(BudgetYear.user_id == user.id)
+        select(BudgetYear.year, BudgetYear.id, BudgetYear.version).where(
+            BudgetYear.user_id == user.id, BudgetYear.live.is_(True)  # a year with two copies posts into its live one
+        )
     )}
     posted = 0
     for r in items:

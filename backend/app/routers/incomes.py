@@ -17,7 +17,7 @@ def list_incomes(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     stmt = select(Income).where(Income.budget_year_id == by.id)
     if month is not None:
         stmt = stmt.where(Income.month == month)
@@ -26,7 +26,7 @@ def list_incomes(
 
 @router.post("", response_model=IncomeOut, status_code=201)
 def create_income(year: int, payload: IncomeCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     inc = Income(
         user_id=user.id,
         budget_year_id=by.id,
@@ -44,7 +44,7 @@ def create_income(year: int, payload: IncomeCreate, db: Session = Depends(get_db
 
 @router.patch("/{income_id}", response_model=IncomeOut)
 def update_income(year: int, income_id: int, payload: IncomeUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     inc = db.get(Income, income_id)
     if inc is None or inc.budget_year_id != by.id or inc.user_id != user.id:
         raise HTTPException(404, "Income not found")
@@ -57,7 +57,7 @@ def update_income(year: int, income_id: int, payload: IncomeUpdate, db: Session 
 
 @router.delete("/{income_id}", status_code=204)
 def delete_income(year: int, income_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     inc = db.get(Income, income_id)
     if inc is None or inc.budget_year_id != by.id or inc.user_id != user.id:
         raise HTTPException(404, "Income not found")

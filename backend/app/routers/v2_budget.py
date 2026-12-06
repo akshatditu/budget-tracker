@@ -24,7 +24,7 @@ Month = Path(ge=1, le=12)
 
 
 def v2_year(year: int, db: Session, user: User) -> BudgetYear:
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=2)
     if by.version != 2:
         raise HTTPException(400, f"{year} uses the classic budget")
     ensure_default_categories(db, user)

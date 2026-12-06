@@ -30,7 +30,7 @@ def _get_or_create_monthly(db: Session, year_id: int, sub_id: int, month: int) -
 @router.get("/annual-budget")
 def get_annual_budget(year: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Per sub-item: stored annual initial + rolled-up revised (sum of months) + YTD revised."""
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     current_month = elapsed_months(year)
     annuals = {
         ab.subcategory_id: f(ab.initial_amount)
@@ -70,7 +70,7 @@ def set_annual_budget(
     """Set the yearly initial budget for a sub-item and split it evenly across 12
     months. Existing per-month *revised* edits are preserved; only newly created
     monthly rows get revised initialised to the split."""
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     sub = db.get(Subcategory, subcategory_id)
     if sub is None or sub.user_id != user.id:
         raise HTTPException(404, "Subcategory not found")
@@ -89,7 +89,7 @@ def set_annual_revised_budget(
     user: User = Depends(get_current_user),
 ):
     """Set the annual revised budget, distributing the remainder after YTD across future months."""
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     sub = db.get(Subcategory, subcategory_id)
     if sub is None or sub.user_id != user.id:
         raise HTTPException(404, "Subcategory not found")
@@ -128,7 +128,7 @@ def patch_monthly_budget(
 ):
     if not 1 <= month <= 12:
         raise HTTPException(400, "month must be 1..12")
-    by = get_year_or_404(year, db, user)
+    by = get_year_or_404(year, db, user, version=1)
     sub = db.get(Subcategory, subcategory_id)
     if sub is None or sub.user_id != user.id:
         raise HTTPException(404, "Subcategory not found")

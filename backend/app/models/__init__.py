@@ -12,6 +12,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     exists,
     func,
     select,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -85,7 +87,12 @@ class UserProfile(Base):
 
 class BudgetYear(Base):
     __tablename__ = "budget_years"
-    __table_args__ = (UniqueConstraint("user_id", "year", name="uq_year_per_user"),)
+    # A year can hold one copy per version (e.g. classic 2026 and its v2 copy side by side).
+    __table_args__ = (
+        UniqueConstraint("user_id", "year", "version", name="uq_year_version_per_user"),
+        Index("uq_live_year_per_user", "user_id", "year", unique=True,
+              postgresql_where=text("live"), sqlite_where=text("live")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -93,6 +100,9 @@ class BudgetYear(Base):
     # 1 = classic sections/sub-items app (2026 and earlier), 2 = flat-category v2 (2027+).
     # Picks which tables, API (/api/v2) and screens serve this year.
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    # When a year has two copies, the live one is what the app opens and where recurring
+    # items post. Exactly one copy per year is live (partial unique index in the migration).
+    live: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

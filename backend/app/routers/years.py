@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, get_year_or_404
 from app.models import V2_FIRST_YEAR, AnnualBudget, BudgetYear, Category, MonthlyBudget, Subcategory, User
 from app.schemas import YearCreate, YearOut
 from app.services.year_catalog import add_to_year
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/years", tags=["years"])
 @router.get("", response_model=list[YearOut])
 def list_years(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return db.scalars(
-        select(BudgetYear).where(BudgetYear.user_id == user.id).order_by(BudgetYear.year.desc())
+        select(BudgetYear).where(BudgetYear.user_id == user.id).order_by(BudgetYear.year.desc(), BudgetYear.version)
     ).all()
 
 
@@ -45,13 +45,9 @@ def create_year(payload: YearCreate, db: Session = Depends(get_db), user: User =
         if payload.year <= date.today().year:
             raise HTTPException(400, f"{payload.year} has already started: copy it from an existing year instead of starting empty")
     else:
-        src = db.scalars(
-            select(BudgetYear).where(
-                BudgetYear.user_id == user.id, BudgetYear.year == payload.copy_structure_from
-            )
-        ).first()
-        if src is None:
-            raise HTTPException(404, f"Year {payload.copy_structure_from} not found")
+        src = get_year_or_404(payload.copy_structure_from, db, user, version=1)
+        if src.version != 1:
+            raise HTTPException(400, f"{payload.copy_structure_from} uses the new budget: its categories can't be copied into a classic year")
 
     by = BudgetYear(user_id=user.id, year=payload.year)
     db.add(by)
@@ -96,9 +92,4 @@ def create_year(payload: YearCreate, db: Session = Depends(get_db), user: User =
 
 @router.get("/{year}", response_model=YearOut)
 def get_year(year: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    by = db.scalars(
-        select(BudgetYear).where(BudgetYear.user_id == user.id, BudgetYear.year == year)
-    ).first()
-    if by is None:
-        raise HTTPException(404, f"Year {year} not found")
-    return by
+    return get_year_or_404(year, db, user)

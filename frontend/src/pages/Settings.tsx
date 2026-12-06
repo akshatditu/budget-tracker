@@ -70,7 +70,7 @@ export default function Settings() {
       <div className={card}>
         <div className={cardTitle}>Budget years</div>
         <div className="mb-3.5 flex flex-wrap gap-2">
-          {years.map((y) => (
+          {years.filter((y, i) => years.findIndex((o) => o.year === y.year) === i).map((y) => (
             <button
               key={y.id}
               onClick={() => setYear(y.year)}
