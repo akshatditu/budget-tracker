@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronRight, Plus, TrendingDown, TrendingUp, X } from "lucide-react";
-import { useV2BudgetMutations, useV2Categories, useV2Year } from "../../api/hooks";
+import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { useV2BudgetMutations, useV2Categories, useV2Insights, useV2Year } from "../../api/hooks";
 import { errorDetail } from "../../lib/api";
 import { useApp } from "../../lib/AppContext";
 import { money, MONTH_NAMES } from "../../lib/format";
@@ -93,7 +93,7 @@ function Months({ yv, year }: { yv: V2Year; year: number }) {
 
   return (
     <div className="space-y-4">
-      {cur && <ThisMonth m={cur} year={year} now={now} />}
+      {cur && <ThisMonth m={cur} year={year} />}
       <YearStrip year={year} months={yv.months} status={status} selected={selected} onSelect={setSelected} saved={savingIds.size > 0 ? yv.totals.saved : null}>
         {sel && (
           <MonthDetail m={sel} status={status(sel)} savingsPlan={savingsPlan(sel.month)} hasSavings={savingIds.size > 0} onClose={() => setSelected(null)} />
@@ -107,11 +107,12 @@ function Months({ yv, year }: { yv: V2Year; year: number }) {
   );
 }
 
-/** The current month: what's left to spend, a marker for where spending would
- *  normally be by today, and a daily allowance for the rest of the month. */
-function ThisMonth({ m, year, now }: { m: V2YearMonth; year: number; now: Date }) {
+/** The current month as a plan: what it budgets for spending and saving against its
+ *  income. Tracking how the month is going lives on Home; this page is for planning. */
+function ThisMonth({ m, year }: { m: V2YearMonth; year: number }) {
   const name = MONTH_NAMES[m.month - 1];
   const link = `/dashboard/budget/${m.month}`;
+  const { data: ins } = useV2Insights(year, m.month);
   if (!m.created) {
     return (
       <section className="flex flex-col gap-3 rounded-[var(--radius)] border border-line bg-surface p-5 sm:flex-row sm:items-center">
@@ -128,72 +129,35 @@ function ThisMonth({ m, year, now }: { m: V2YearMonth; year: number; now: Date }
     );
   }
 
-  const days = new Date(year, m.month, 0).getDate();
-  const day = now.getDate();
-  const daysLeft = days - day + 1;
-  const left = m.budget - m.spent;
-  const expected = (m.budget * day) / days;
-  const ahead = m.spent - expected;
-  const PaceIcon = ahead > 0 ? TrendingUp : TrendingDown;
+  const plan = ins?.plan;
+  const gap = plan && plan.income > 0 ? plan.income - plan.spending - plan.savings : null;
+  const stat = (label: string, value: number, sub?: ReactNode) => (
+    <div className="min-w-0">
+      <p className="text-[10.5px] font-bold uppercase tracking-wide text-faint">{label}</p>
+      <p className="num mt-1 text-[20px] font-extrabold lg:text-[22px]">{money(value)}</p>
+      {sub && <p className="text-[12px] font-medium text-dim">{sub}</p>}
+    </div>
+  );
 
   return (
-    <section className="flex flex-col gap-5 rounded-[var(--radius)] border border-line bg-surface p-5 lg:flex-row lg:p-6">
-      <div className="flex min-w-0 flex-col gap-4 lg:flex-[2]">
-        <div className="flex items-center gap-2 text-[14px]">
-          <span className="font-extrabold">{name}</span>
-          <span className="font-medium text-dim">
-            · {daysLeft} {daysLeft === 1 ? "day" : "days"} left
-          </span>
-          <Link to={link} className="ml-auto flex items-center gap-0.5 text-[13px] font-bold text-[var(--accent2)]">
-            Open <ChevronRight size={15} />
-          </Link>
-        </div>
-        <div>
-          <p className={`num text-[40px] font-extrabold leading-none tracking-tight lg:text-[52px] ${left < 0 ? "text-neg" : ""}`}>
-            {money(Math.abs(left))}
-          </p>
-          <p className="mt-2 text-[14.5px] font-medium text-dim">{left < 0 ? "over budget this month" : "left to spend this month"}</p>
-        </div>
-        <div>
-          <div className="relative">
-            <ProgressBar value={m.spent} max={m.budget} />
-            <span aria-hidden className="absolute -bottom-1 -top-1 w-0.5 rounded-full bg-ink" style={{ left: `${(day / days) * 100}%` }} />
-          </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12.5px] font-medium text-dim">
-            <span>
-              <span className="num font-bold text-ink">{money(m.spent)}</span> spent
-            </span>
-            <span className="hidden items-center gap-1.5 sm:flex">
-              <span className="h-3 w-0.5 rounded-full bg-ink" />
-              Expected by today
-            </span>
-            <span>
-              of <span className="num font-bold text-ink">{money(m.budget)}</span>
-            </span>
-          </div>
-        </div>
+    <section className="rounded-[var(--radius)] border border-line bg-surface p-5 lg:p-6">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="text-[16px] font-extrabold">{name}'s plan</h2>
+        <Link to="/dashboard" className="text-[13px] font-bold text-[var(--accent2)]">How it's going on Home</Link>
+        <Link to={link} className="ml-auto flex items-center gap-0.5 text-[13px] font-bold text-[var(--accent2)]">
+          Edit {name} <ChevronRight size={15} />
+        </Link>
       </div>
-
-      <div className="flex flex-col justify-center gap-3 rounded-[var(--radiusSm)] p-4 lg:flex-1 lg:p-5" style={{ background: "var(--accentSoft)" }}>
-        {left > 0 && (
-          <div>
-            <p className="text-[10.5px] font-bold uppercase tracking-wide text-[var(--accent2)]">Daily allowance</p>
-            <p className="num mt-1 text-[24px] font-extrabold">
-              {money(left / daysLeft)}
-              <span className="text-[13px] font-bold text-dim"> / day</span>
-            </p>
-            <p className="mt-0.5 text-[12.5px] font-medium text-dim">Stay under this each day to finish {name} on budget.</p>
+      <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {stat("To spend", m.budget, ins && ins.above_share >= 1 ? <>incl. {money(ins.above_share)} above an even share of annual budgets</> : null)}
+        {stat("To save", plan?.savings ?? 0)}
+        {stat("Income", plan?.income ?? m.income, plan && plan.income > m.income ? "incl. recurring still due" : null)}
+        {gap != null && (
+          <div className="min-w-0">
+            <p className="text-[10.5px] font-bold uppercase tracking-wide text-faint">{gap < 0 ? "Planned beyond income" : "Not yet planned"}</p>
+            <p className={`num mt-1 text-[20px] font-extrabold lg:text-[22px] ${gap < 0 ? "text-neg" : ""}`}>{money(Math.abs(gap))}</p>
           </div>
         )}
-        <div className="flex items-start gap-2">
-          <PaceIcon size={16} className="mt-0.5 shrink-0" style={{ color: ahead > 0 ? "var(--warn)" : "var(--pos)" }} />
-          <p className="text-[12.5px] font-medium text-dim">
-            <span className="num font-bold text-ink">
-              {money(Math.abs(ahead))} {ahead > 0 ? "above" : "below"} pace.
-            </span>{" "}
-            By today you'd usually have spent <span className="num">{money(expected)}</span>.
-          </p>
-        </div>
       </div>
     </section>
   );

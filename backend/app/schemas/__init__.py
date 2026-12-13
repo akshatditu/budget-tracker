@@ -394,6 +394,8 @@ class V2InsightCategory(BaseModel):
     budget: Optional[float]  # null = unplanned this month
     last_month: Optional[float]
     average: Optional[float]
+    fixed: float = 0  # recurring payments scheduled this month (posted or not)
+    fixed_to_date: float = 0  # ... the part scheduled by the counted day
 
 
 class V2Upcoming(BaseModel):
@@ -414,6 +416,18 @@ class V2Insight(BaseModel):
     count: Optional[int] = None
     of: Optional[int] = None
     months_left: Optional[int] = None
+    scope: str = "month"  # month | year (annual budgets)
+
+
+class V2Flex(BaseModel):
+    budget: float
+    spent: float
+
+
+class V2MonthPlan(BaseModel):
+    spending: float  # the month's spending budget
+    savings: float  # the month's savings plan
+    income: float  # logged, plus recurring income still to come this month
 
 
 class V2InsightsOut(BaseModel):
@@ -428,6 +442,9 @@ class V2InsightsOut(BaseModel):
     invested: float
     income: float
     safe_to_spend: Optional[V2SafeToSpend]  # current, created month only
+    flex: V2Flex  # budget and spending without recurring payments, for the pace marker
+    plan: V2MonthPlan
+    above_share: float  # month budgets above an even 1/12 of their annual amounts
     pace: V2Pace
     compare: V2Compare
     categories: list[V2InsightCategory]  # spending categories only

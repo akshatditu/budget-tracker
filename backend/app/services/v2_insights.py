@@ -5,7 +5,13 @@ Amounts are encrypted at rest, so everything is loaded and summed in Python. Sav
 investment categories are retained wealth: they never count as spending here.
 
 "To date" compares like with like: for the current month it means days 1..today, and the
-same days of earlier months; for a finished month it means the whole month."""
+same days of earlier months; for a finished month it means the whole month.
+
+Pace leaves recurring payments out of both sides: rent on the 1st is known and planned,
+so it isn't "running ahead". `fixed` is a category's recurring total for the month and
+`fixed_to_date` the part scheduled by the counted day.
+
+Insights carry a `scope`: "month" (this month's budgets) or "year" (annual budgets)."""
 from __future__ import annotations
 
 import calendar
@@ -19,6 +25,7 @@ from app.models import BudgetCategory, BudgetMonth, BudgetYear, CategoryMonthBud
 from app.services.rollup import f
 from app.services.subscriptions import occurrences_between
 from app.services.v2_budget import year_view
+from app.services.v2_recurring import scheduled_in_month
 
 # Insight thresholds, tuned in one place.
 AVG_MONTHS = 3  # months behind the selected one that make "your usual"
@@ -33,6 +40,7 @@ GOOD_UNDER_SHARE = 0.75  # under budget in at least this share of budgeted categ
 MAX_INSIGHTS = 20  # Home lists every category that needs attention, with a count
 
 TONE_ORDER = {"bad": 0, "warn": 1, "info": 2, "good": 3}
+YEAR_KINDS = {"pool_over", "pool_burn"}  # about the year's annual budgets, not this month
 
 
 def _prev(y: int, m: int) -> tuple[int, int]:
@@ -127,6 +135,7 @@ def month_insights(db: Session, by: BudgetYear, month: int, today: date | None =
 
     cats = db.scalars(select(BudgetCategory).where(BudgetCategory.user_id == by.user_id)).all()
     invest = {c.id for c in cats if c.is_investment}
+    year_now = year_view(db, by, today)
 
     # The months behind this one: last month and the ones that make the average.
     back, ym = [], (y, month)
@@ -171,6 +180,16 @@ def month_insights(db: Session, by: BudgetYear, month: int, today: date | None =
         days_left = dim - today.day + 1
         safe = {"left": left, "upcoming": due, "days_left": days_left, "per_day": max(left, 0.0) / days_left}
 
+    # Recurring payments scheduled this month (posted or not), by category.
+    fixed: dict[int, float] = defaultdict(float)
+    fixed_to_date: dict[int, float] = defaultdict(float)
+    for cid, _, d, a in scheduled_in_month(db, by.user_id, y, month):
+        if cid is None or cid in invest:
+            continue
+        fixed[cid] += a
+        if d.day <= day:
+            fixed_to_date[cid] += a
+
     ids = set(spent) | {cid for cid in budget if cid not in invest}
     categories = sorted(
         (
@@ -180,11 +199,28 @@ def month_insights(db: Session, by: BudgetYear, month: int, today: date | None =
                 "budget": budget.get(cid),
                 "last_month": last_month.get(cid, 0.0) if last_month is not None else None,
                 "average": avg.get(cid, 0.0) if avg is not None else None,
+                "fixed": fixed.get(cid, 0.0),
+                "fixed_to_date": fixed_to_date.get(cid, 0.0),
             }
             for cid in ids
         ),
         key=lambda r: -r["spent"],
     )
+    # The flexible part of the month: budget and spending with recurring payments taken out.
+    flex = {
+        "budget": sum(max((r["budget"] or 0.0) - r["fixed"], 0.0) for r in categories if r["budget"] is not None),
+        "spent": sum(max(r["spent"] - r["fixed_to_date"], 0.0) for r in categories),
+    }
+
+    # How the month's plan compares with its income (logged plus salary still to come).
+    savings_plan = sum(a for cid, a in budget.items() if cid in invest)
+    income_due = sum(a for _, _, d, a in scheduled_in_month(db, by.user_id, y, month, "income") if d > today) if is_current else 0.0
+    plan = {"spending": total_budget, "savings": savings_plan, "income": led.income[(y, month)] + income_due}
+
+    # Month budgets above an even 1/12 share of their category's annual amount: money
+    # moved in from the rest of the year (left over from earlier months, usually).
+    annual = {c["category_id"]: c["annual"] for c in year_now["categories"] if c["annual"]}
+    above_share = sum(max(a - annual[cid] / 12, 0.0) for cid, a in budget.items() if cid in annual and cid not in invest)
 
     income = led.income[(y, month)]
     lm_income = led.income[lm]
@@ -193,7 +229,7 @@ def month_insights(db: Session, by: BudgetYear, month: int, today: date | None =
         led=led, y=y, month=month, day=day, dim=dim, is_current=is_current, created=created,
         categories=categories, avg_full=avg_full if avg is not None else None, counts=counts, invest=invest, total_spent=total_spent, income=income,
         lm_income=lm_income, lm_spent=sum(lm_full.values()) if lm_full is not None else None,
-        year=year_view(db, by, today),
+        year=year_now,
     )
 
     return {
@@ -208,6 +244,9 @@ def month_insights(db: Session, by: BudgetYear, month: int, today: date | None =
         "invested": invested,
         "income": income,
         "safe_to_spend": safe,
+        "flex": flex,
+        "plan": plan,
+        "above_share": round(above_share, 2),
         "pace": {
             "this_month": led.cumulative(y, month, invest)[:day],
             "last_month": led.cumulative(*lm, invest) if led.has_month(*lm) else None,
@@ -260,8 +299,10 @@ def _rules(*, led, y, month, day, dim, is_current, created, categories, avg_full
             out.append({"kind": "unplanned", "tone": "warn", "amount": sum(r["spent"] for r in unplanned), "count": len(unplanned)})
 
     # Annual pools: share used vs share of the year gone (by the end of the selected day).
+    # Only on the month in progress: a finished month can't act on the year's budgets, and
+    # repeating the year's figures on every month made them look like that month's.
     elapsed = (date(y, month, max(day, 1)).timetuple().tm_yday) / (366 if calendar.isleap(y) else 365)
-    for c in year["categories"]:
+    for c in year["categories"] if is_current else []:
         if c["annual"] and c["category_id"] not in invest:
             used = c["spent"] / c["annual"]
             if c["over"]:
@@ -299,5 +340,8 @@ def _rules(*, led, y, month, day, dim, is_current, created, categories, avg_full
         if rate > lm_rate:
             out.append({"kind": "savings_up", "tone": "good", "pct": rate, "previous": lm_rate})
 
-    out.sort(key=lambda i: TONE_ORDER[i["tone"]])
+    for i in out:
+        i["scope"] = "year" if i["kind"] in YEAR_KINDS else "month"
+    # Most serious first; within a tone, the biggest amount first.
+    out.sort(key=lambda i: (TONE_ORDER[i["tone"]], -(i.get("amount") or 0)))
     return out[:MAX_INSIGHTS]

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CalendarPlus, Check, Repeat, TrendingDown, TrendingUp } from "lucide-react";
 import { useV2Insights } from "../../../api/hooks";
@@ -53,10 +53,10 @@ function Recap({ year, month, yv, byId }: { year: number; month: number; yv: V2Y
 
 /* ---------- Needs attention ---------- */
 
-interface AttentionItem { categoryId: number; why: string; amount: string; sort: number }
+interface AttentionItem { categoryId: number; why: string; amount: string; sort: number; size: number }
 
-/** One row per category that needs a look, merging what the insights say about it. */
-function attentionItems(ins: V2Insights, yv: V2Year, byId: ById): AttentionItem[] {
+/** One row per category that needs a look, merging what the insights in one scope say about it. */
+function attentionItems(ins: V2Insights, yv: V2Year, byId: ById, scope: "month" | "year"): AttentionItem[] {
   const month = MONTH_NAMES[ins.month - 1];
   const per = new Map<number, { reasons: string[]; amount: number; sort: number }>();
   const add = (id: number, reason: string, amount: number, sort: number) => {
@@ -64,66 +64,107 @@ function attentionItems(ins: V2Insights, yv: V2Year, byId: ById): AttentionItem[
     if (cur) cur.reasons.push(reason);
     else per.set(id, { reasons: [reason], amount, sort });
   };
-  const by = (k: V2Insight["kind"]) => ins.insights.filter((i) => i.kind === k && i.category_id != null);
+  const by = (k: V2Insight["kind"]) => ins.insights.filter((i) => i.kind === k && i.category_id != null && i.scope === scope);
   by("over_budget").forEach((i) => add(i.category_id!, `Over ${month} budget`, i.amount ?? 0, 0));
-  by("pool_over").forEach((i) => {
-    const id = i.category_id!;
-    if (per.has(id)) per.get(id)!.reasons.push(`also ${money(i.amount ?? 0)} over for ${yv.year}`);
-    else add(id, `Over its ${yv.year} budget`, i.amount ?? 0, 1);
-  });
+  by("pool_over").forEach((i) => add(i.category_id!, `Over its ${yv.year} budget`, i.amount ?? 0, 1));
   by("heading_over").forEach((i) => add(i.category_id!, `Heading over ${month} budget at this pace`, i.amount ?? 0, 2));
   by("above_usual").forEach((i) => add(i.category_id!, `${Math.round(i.pct ?? 0)}% above your usual by now`, i.amount ?? 0, 3));
-  ins.categories.filter((r) => r.budget == null && r.spent > 0).forEach((r) => add(r.category_id, `Unplanned in ${month}`, r.spent, 4));
+  if (scope === "month") {
+    ins.categories.filter((r) => r.budget == null && r.spent > 0).forEach((r) => add(r.category_id, `Unplanned in ${month}`, r.spent, 4));
+  }
   const items: AttentionItem[] = [...per].map(([id, v]) => ({
-    categoryId: id, why: v.reasons.join(" · "), amount: `+${money(v.amount)}`, sort: v.sort,
+    categoryId: id, why: v.reasons.join(" · "), amount: `+${money(v.amount)}`, sort: v.sort, size: v.amount,
   }));
   by("pool_burn").forEach((i) => {
-    if (!per.has(i.category_id!)) items.push({ categoryId: i.category_id!, why: `Using its ${yv.year} budget faster than the year`, amount: `${Math.round(i.pct ?? 0)}% used`, sort: 5 });
+    if (!per.has(i.category_id!)) items.push({ categoryId: i.category_id!, why: `Using its ${yv.year} budget faster than the year`, amount: `${Math.round(i.pct ?? 0)}% used`, sort: 5, size: 0 });
   });
   by("recurring_changed").forEach((i) => {
-    items.push({ categoryId: i.category_id!, why: `A recurring payment changed from ${money(i.previous ?? 0)}`, amount: money(i.amount ?? 0), sort: 6 });
+    items.push({ categoryId: i.category_id!, why: `A recurring payment changed from ${money(i.previous ?? 0)}`, amount: money(i.amount ?? 0), sort: 6, size: 0 });
   });
-  return items.filter((i) => byId.has(i.categoryId)).sort((a, b) => a.sort - b.sort);
+  // Most serious kind first, then the biggest amount.
+  return items.filter((i) => byId.has(i.categoryId)).sort((a, b) => a.sort - b.sort || b.size - a.size);
+}
+
+function AttentionRows({ items, byId }: { items: AttentionItem[]; byId: ById }) {
+  return (
+    <div>
+      {items.map((a, k) => {
+        const c = byId.get(a.categoryId)!;
+        return (
+          <Link key={`${a.categoryId}-${k}`} to={`/dashboard/activity?category=${a.categoryId}`}
+            className="flex items-center gap-3 py-[11px] text-ink lg:gap-3.5 lg:py-3"
+            style={{ borderTop: `1px solid ${k === 0 ? "transparent" : C.divider}` }}>
+            <CategoryTile icon={c.icon} color={c.color} size={38} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold">{c.name}</span>
+              <span className="mt-0.5 block text-[12.5px] text-dim lg:text-[13px]">{a.why}</span>
+            </span>
+            <span className="shrink-0 text-[14px] font-extrabold tabular-nums lg:text-[15px]" style={{ color: C.over }}>{a.amount}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One group of the list: its top 3, the rest behind a toggle. */
+function AttentionGroup({ title, items, byId, more }: { title?: string; items: AttentionItem[]; byId: ById; more?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-2 lg:mt-3">
+      {title && <h3 className="text-[12px] font-extrabold uppercase tracking-wide text-faint">{title}</h3>}
+      <AttentionRows items={open ? items : items.slice(0, 3)} byId={byId} />
+      {items.length > 3 && (
+        <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-0.5 min-h-10 text-[14px] font-bold" style={{ color: "var(--accent)" }}>
+          {open ? "Show less" : `Show ${items.length - 3} more`}
+        </button>
+      )}
+      {more}
+    </div>
+  );
 }
 
 function Attention({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById }) {
-  const [open, setOpen] = useState(false);
-  const items = attentionItems(ins, yv, byId);
-  const shown = open ? items : items.slice(0, 3);
+  const month = attentionItems(ins, yv, byId, "month");
+  const year = attentionItems(ins, yv, byId, "year");
+
+  // A finished month can't be changed: a short look back instead of a to-do list.
+  if (!ins.is_current) {
+    const over = month.filter((i) => i.sort === 0 || i.sort === 4);
+    const budgeted = ins.categories.filter((r) => r.budget != null && r.budget > 0);
+    return (
+      <section aria-label={`Where ${MONTH_NAMES[ins.month - 1]} went over`} className={`${CARD} min-w-0 lg:flex-1 lg:basis-[420px]`}>
+        <h2 className={H2}>Where {MONTH_NAMES[ins.month - 1]} went over</h2>
+        {over.length === 0 ? (
+          <p className="mt-3 flex items-center gap-2 text-[14px] text-dim"><Check size={16} style={{ color: "var(--accent)" }} /> Every budget held.</p>
+        ) : (
+          <>
+            <p className="mt-1 text-[13px] text-dim lg:text-[14px]">
+              {over.filter((i) => i.sort === 0).length} of {budgeted.length} budgets went over{over.length > 3 ? ". The biggest:" : "."}
+            </p>
+            <AttentionRows items={over.slice(0, 3)} byId={byId} />
+          </>
+        )}
+      </section>
+    );
+  }
+
+  const total = month.length + year.length;
   return (
     <section aria-label="Needs attention" className={`${CARD} min-w-0 lg:flex-1 lg:basis-[420px]`}>
       <div className="flex items-center gap-2.5">
         <h2 className={H2}>Needs attention</h2>
-        {items.length > 0 && (
-          <span className="rounded-full px-2 py-0.5 text-[12px] font-extrabold tabular-nums" style={{ background: C.overSoft, color: C.over }}>{items.length}</span>
+        {total > 0 && (
+          <span className="rounded-full px-2 py-0.5 text-[12px] font-extrabold tabular-nums" style={{ background: C.overSoft, color: C.over }}>{total}</span>
         )}
       </div>
-      {items.length === 0 ? (
+      {total === 0 && (
         <p className="mt-3 flex items-center gap-2 text-[14px] text-dim"><Check size={16} style={{ color: "var(--accent)" }} /> Nothing needs a look right now.</p>
-      ) : (
-        <div className="mt-2 lg:mt-3.5">
-          {shown.map((a, k) => {
-            const c = byId.get(a.categoryId)!;
-            return (
-              <Link key={`${a.categoryId}-${k}`} to={`/dashboard/activity?category=${a.categoryId}`}
-                className="flex items-center gap-3 py-[11px] text-ink lg:gap-3.5 lg:py-3"
-                style={{ borderTop: `1px solid ${k === 0 ? "transparent" : C.divider}` }}>
-                <CategoryTile icon={c.icon} color={c.color} size={38} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold">{c.name}</span>
-                  <span className="mt-0.5 block text-[12.5px] text-dim lg:text-[13px]">{a.why}</span>
-                </span>
-                <span className="shrink-0 text-[14px] font-extrabold tabular-nums lg:text-[15px]" style={{ color: C.over }}>{a.amount}</span>
-              </Link>
-            );
-          })}
-        </div>
       )}
-      {items.length > 3 && (
-        <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1.5 min-h-10 text-[14px] font-bold" style={{ color: "var(--accent)" }}>
-          {open ? "Show less" : `Show ${items.length - 3} more`}
-        </button>
-      )}
+      <AttentionGroup title={year.length ? "This month" : undefined} items={month} byId={byId} />
+      <AttentionGroup title="This year" items={year} byId={byId}
+        more={<Link to="/dashboard?view=year" className="mt-0.5 inline-flex min-h-10 items-center text-[14px] font-bold" style={{ color: "var(--accent)" }}>See all annual budgets</Link>} />
     </section>
   );
 }
@@ -201,13 +242,18 @@ function Compared({ ins, byId }: { ins: V2Insights; byId: ById }) {
 function WhereItWent({ ins, byId }: { ins: V2Insights; byId: ById }) {
   const [open, setOpen] = useState(false);
   const rows = ins.categories.filter((r) => byId.has(r.category_id));
-  const used = rows.filter((r) => r.spent > 0);
+  // A finished month reads as over/under its budgets, most over first.
+  const done = !ins.is_current && ins.day > 0;
+  const delta = (r: (typeof rows)[number]) => r.spent - (r.budget ?? 0);
+  const used = rows.filter((r) => r.spent > 0).sort((a, b) => (done ? delta(b) - delta(a) : 0));
   const untouched = rows.filter((r) => r.spent === 0 && r.budget != null);
   return (
     <section aria-label={`Where ${MONTH_NAMES[ins.month - 1]} went`} className={`${CARD} min-w-0 lg:flex-[2_1_520px]`}>
       <div className="flex flex-col gap-0.5 lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-between lg:gap-3">
         <h2 className={H2}>Where {MONTH_NAMES[ins.month - 1]} went</h2>
-        <span className="text-[13px] text-dim">{used.length} of {rows.length} categories used{ins.is_current ? " so far" : ""}</span>
+        <span className="text-[13px] text-dim">
+          {used.length} of {rows.length} categories used{ins.is_current ? " so far" : ""}
+        </span>
       </div>
       {used.length === 0 && <p className="mt-3 text-[14px] text-dim">No spending yet.</p>}
       <div className="mt-2 lg:mt-2.5">
@@ -217,9 +263,25 @@ function WhereItWent({ ins, byId }: { ins: V2Insights; byId: ById }) {
           const over = !unplanned && r.spent > r.budget!;
           const pct = unplanned || !(r.budget! > 0) ? 100 : Math.min(r.spent / r.budget!, 1) * 100;
           const bar = over || unplanned ? C.overBar : "var(--accent)";
-          const subColor = over || unplanned ? C.over : "var(--dim)";
-          const subShort = unplanned ? "Unplanned" : over ? `${money(r.spent - r.budget!)} over` : `of ${money(r.budget!)}`;
-          const subLong = unplanned ? "Unplanned this month" : over ? `${money(r.spent - r.budget!)} over ${money(r.budget!)} budget` : `of ${money(r.budget!)}`;
+          const under = done && !unplanned && !over;
+          const subColor = over || unplanned ? C.over : under && r.spent < r.budget! ? C.under : "var(--dim)";
+          const underBy = under ? r.budget! - r.spent : 0;
+          const subShort = unplanned ? "Unplanned" : over ? `${money(r.spent - r.budget!)} over` : under ? (underBy >= 1 ? `${money(underBy)} under` : "On budget") : `of ${money(r.budget!)}`;
+          const subLong = unplanned ? "Unplanned this month" : over ? `${money(r.spent - r.budget!)} over ${money(r.budget!)} budget` : under ? (underBy >= 1 ? `${money(underBy)} under ${money(r.budget!)} budget` : `On its ${money(r.budget!)} budget`) : `of ${money(r.budget!)}`;
+          // Finished: a bar from the middle, left for under and right for over, scaled to the budget.
+          const off = unplanned ? 1 : r.budget! > 0 ? Math.min(Math.abs(delta(r)) / r.budget!, 1) : 1;
+          const barEl = done ? (
+            <span className="relative block h-[5px] overflow-hidden rounded-full lg:h-1.5" style={{ background: C.track }}>
+              <span aria-hidden className="absolute inset-y-0 left-1/2 w-px" style={{ background: "var(--dim)" }} />
+              <span className="absolute inset-y-0" style={over || unplanned
+                ? { left: "50%", width: `${off * 50}%`, background: C.overBar }
+                : { right: "50%", width: `${off * 50}%`, background: "var(--accent)" }} />
+            </span>
+          ) : (
+            <span className="block h-[5px] overflow-hidden rounded-full lg:h-1.5" style={{ background: C.track }}>
+              <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: bar }} />
+            </span>
+          );
           return (
             <Link key={r.category_id} to={`/dashboard/activity?category=${r.category_id}`}
               className="flex items-center gap-3 py-[11px] text-ink lg:gap-3.5 lg:py-3" style={{ borderTop: `1px solid ${k === 0 ? "transparent" : C.divider}` }}>
@@ -229,9 +291,7 @@ function WhereItWent({ ins, byId }: { ins: V2Insights; byId: ById }) {
                   <span className="truncate text-[14.5px] font-bold lg:text-[15px]">{c.name}</span>
                   <span className="text-[14.5px] font-extrabold tabular-nums lg:hidden">{money(r.spent)}</span>
                 </span>
-                <span className="block h-[5px] overflow-hidden rounded-full lg:h-1.5" style={{ background: C.track }}>
-                  <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: bar }} />
-                </span>
+                {barEl}
                 <span className="text-[12px] font-semibold tabular-nums lg:hidden" style={{ color: subColor }}>{subLong}</span>
               </span>
               <span className="hidden w-[120px] shrink-0 text-right lg:block">
@@ -310,13 +370,22 @@ function MonthBody({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById 
   const safe = ins.safe_to_spend;
   const left = safe ? safe.left : ins.budget - ins.spent;
   const spentPct = ins.budget > 0 ? Math.min(ins.spent / ins.budget, 1) * 100 : ins.spent > 0 ? 100 : 0;
-  const pacePct = ins.days_in_month ? (ins.day / ins.days_in_month) * 100 : 0;
-  const expected = (ins.budget * pacePct) / 100;
-  const ahead = ins.spent - expected;
-  // Which categories put the month ahead of an even pace.
+  const share = ins.days_in_month ? ins.day / ins.days_in_month : 0;
+  // Recurring payments (rent on the 1st) are planned, so pace leaves them out of both sides:
+  // expected = recurring due by today + an even share of the rest of the budget.
+  const fixedDue = ins.categories.reduce((a, r) => a + Math.min(r.fixed_to_date, r.spent), 0);
+  const flexExpected = ins.flex.budget * share;
+  const expected = fixedDue + flexExpected;
+  const pacePct = ins.budget > 0 ? Math.min(expected / ins.budget, 1) * 100 : share * 100;
+  const ahead = ins.flex.spent - flexExpected;
+  const hasFixed = fixedDue > 0;
+  // Which categories put the month ahead of an even pace, recurring payments left out.
   const drivers = ins.categories
     .filter((r) => r.budget != null && byId.has(r.category_id))
-    .map((r) => ({ name: byId.get(r.category_id)!.name, by: r.spent - (r.budget! * pacePct) / 100 }))
+    .map((r) => ({
+      name: byId.get(r.category_id)!.name,
+      by: (r.spent - Math.min(r.fixed_to_date, r.spent)) - Math.max(r.budget! - r.fixed, 0) * share,
+    }))
     .filter((d) => d.by > 0)
     .sort((a, b) => b.by - a.by)
     .slice(0, 2)
@@ -326,6 +395,8 @@ function MonthBody({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById 
   const panelBg = isAhead ? C.overSoft : "color-mix(in srgb, var(--accent) 10%, var(--surface))";
   const panelRule = isAhead ? "color-mix(in srgb, var(--warn) 22%, var(--surface))" : "color-mix(in srgb, var(--accent) 20%, var(--surface))";
   const upcoming = ins.upcoming.filter((u) => !u.is_investment);
+  // Only worth saying while the month can still change, and once some income is known.
+  const overPlan = ins.is_current && ins.plan.income > 0 ? ins.plan.spending + ins.plan.savings - ins.plan.income : 0;
   const fmtDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
   const paceTitle = !ins.is_current ? (isAhead ? "Finished over budget" : "Finished within budget")
@@ -333,8 +404,8 @@ function MonthBody({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById 
   const paceText = !ins.is_current
     ? <>{name} ended at <strong className="tabular-nums text-ink">{money(ins.spent)}</strong> of {money(ins.budget)}{isAhead ? <>, <strong className="tabular-nums text-ink">{money(ins.spent - ins.budget)} over</strong></> : null}.</>
     : isAhead
-      ? <>By day {ins.day} you'd usually be at <span className="tabular-nums">{money(expected)}</span>. You're <strong className="tabular-nums text-ink">{money(ahead)} ahead</strong>{drivers ? `, mostly from ${drivers}` : ""}.</>
-      : <>By day {ins.day} even pace is <span className="tabular-nums">{money(expected)}</span>. You're <strong className="tabular-nums text-ink">{money(-ahead)} under</strong>.</>;
+      ? <>By day {ins.day} you'd usually be at <span className="tabular-nums">{money(expected)}</span>{hasFixed ? <> (including <span className="tabular-nums">{money(fixedDue)}</span> of recurring payments)</> : null}. You're <strong className="tabular-nums text-ink">{money(ahead)} ahead</strong>{drivers ? `, mostly from ${drivers}` : ""}.</>
+      : <>By day {ins.day} even pace is <span className="tabular-nums">{money(expected)}</span>{hasFixed ? <>, counting <span className="tabular-nums">{money(fixedDue)}</span> of recurring payments as due</> : null}. You're <strong className="tabular-nums text-ink">{money(-ahead)} under</strong>.</>;
   const mobileNote = !ins.is_current ? paceText
     : isAhead
       ? <><strong className="text-ink">{money(ahead)} ahead of pace.</strong> Even pace by day {ins.day} is <span className="tabular-nums">{money(expected)}</span>.{drivers ? ` ${drivers} came in high.` : ""}</>
@@ -369,6 +440,11 @@ function MonthBody({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById 
               {ins.is_current && <span className="hidden items-center gap-1.5 lg:flex"><span className="h-3 w-0.5 rounded-sm bg-ink" />Even pace by today</span>}
               <span><span className="lg:hidden">of</span><span className="hidden lg:inline">Budget</span> <strong className="tabular-nums text-ink">{money(ins.budget)}</strong></span>
             </div>
+            {ins.is_current && ins.above_share >= 1 && (
+              <p className="text-[12.5px] text-dim lg:text-[13px]">
+                Includes <strong className="tabular-nums text-ink">{money(ins.above_share)}</strong> above an even monthly share of your annual budgets, usually left over from earlier months.
+              </p>
+            )}
           </div>
         </div>
 
@@ -393,6 +469,17 @@ function MonthBody({ ins, yv, byId }: { ins: V2Insights; yv: V2Year; byId: ById 
           </div>
         </div>
       </section>
+
+      {overPlan > 0 && (
+        <p role="note" className="flex items-start gap-2.5 rounded-[14px] px-4 py-3 text-[13.5px] text-dim lg:text-[14px]" style={{ background: C.overSoft }}>
+          <TrendingUp size={17} className="mt-0.5 shrink-0" style={{ color: C.over }} />
+          <span>
+            {name}'s plan is <strong className="tabular-nums text-ink">{money(ins.plan.spending)}</strong> to spend
+            {ins.plan.savings > 0 && <> and <strong className="tabular-nums text-ink">{money(ins.plan.savings)}</strong> to save</>}, which is{" "}
+            <strong className="tabular-nums" style={{ color: C.over }}>{money(overPlan)} more</strong> than its <strong className="tabular-nums text-ink">{money(ins.plan.income)}</strong> income.
+          </span>
+        </p>
+      )}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start lg:gap-5">
         <Attention ins={ins} yv={yv} byId={byId} />
