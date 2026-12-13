@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil } from "lucide-react";
+import RowMenu from "../RowMenu";
 import { money } from "../../lib/format";
 import type { BudgetCategory } from "../../types/api";
 import CategoryTile from "./CategoryTile";
@@ -7,7 +8,7 @@ import SavingsBadge from "./SavingsBadge";
 
 /** A category's budget as a card: name, amount and an edit button, then a line with
  *  what's spent and left. `left` defaults to amount − spent; `note` adds a third line.
- *  Tapping anywhere on the card edits it; `onRemove` adds a delete button. */
+ *  Tapping anywhere on the card edits it; `onRemove` adds a ⋯ menu whose Remove asks first. */
 export default function BudgetCard({ category, amount, spent, left, leftLabel = "left", note, onEdit, onRemove }: {
   category: BudgetCategory;
   amount: number;
@@ -38,16 +39,7 @@ export default function BudgetCard({ category, amount, spent, left, leftLabel = 
         <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface2 text-dim">
           <Pencil size={13} />
         </span>
-        {onRemove && (
-          <button
-            aria-label={`Remove ${category.name}`}
-            title="Remove"
-            onClick={(e) => { e.stopPropagation(); onRemove(); }}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface2 text-dim transition hover:text-neg"
-          >
-            <Trash2 size={13} />
-          </button>
-        )}
+        {onRemove && <RowMenu label={category.name} onEdit={onEdit} onDelete={onRemove} deleteText="Remove" />}
       </div>
       <p className="mt-2 text-[12px] font-medium text-dim">
         <span className={spent > amount && left === undefined && !saving ? "font-bold text-neg" : ""}>{money(spent)} {saving ? "saved" : "spent"}</span>
