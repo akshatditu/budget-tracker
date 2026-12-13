@@ -19,6 +19,7 @@ export default function BudgetCard({ category, amount, spent, left, leftLabel = 
   onRemove?: () => void;
 }) {
   const remaining = left ?? amount - spent;
+  const saving = category.is_investment;
   return (
     <div
       role="button"
@@ -49,10 +50,13 @@ export default function BudgetCard({ category, amount, spent, left, leftLabel = 
         )}
       </div>
       <p className="mt-2 text-[12px] font-medium text-dim">
-        <span className={spent > amount && left === undefined ? "font-bold text-neg" : ""}>{money(spent)} {category.is_investment ? "saved" : "spent"}</span>
+        <span className={spent > amount && left === undefined && !saving ? "font-bold text-neg" : ""}>{money(spent)} {saving ? "saved" : "spent"}</span>
         {" · "}
-        <span className={remaining < 0 ? "font-bold text-neg" : ""}>
-          {remaining < 0 ? `${money(-remaining)} over` : `${money(remaining)} ${category.is_investment && leftLabel === "left" ? "to go" : leftLabel}`}
+        {/* Saving more than planned is good news: say "ahead", never red "over". */}
+        <span className={remaining < 0 ? (saving ? "font-bold text-[var(--accent2)]" : "font-bold text-neg") : ""}>
+          {remaining < 0
+            ? `${money(-remaining)} ${saving ? "ahead of plan" : "over"}`
+            : `${money(remaining)} ${saving && leftLabel === "left" ? "to go" : leftLabel}`}
         </span>
       </p>
       {note && <p className="mt-0.5 truncate text-[11.5px] font-semibold text-faint">{note}</p>}
