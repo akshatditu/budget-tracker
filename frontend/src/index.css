@@ -78,7 +78,7 @@
   --pos: #0f9d8f; --neg: #e0524b; --warn: #df8c2f;
   --radius: 20px; --radiusSm: 14px; --radiusXs: 11px;
   --font-ui: "DM Sans", system-ui, sans-serif;
-  --font-num: "Space Mono", ui-monospace, monospace;
+  --font-num: var(--font-ui);
   --font-display: "Bricolage Grotesque", system-ui, sans-serif;
   --shadow: 0 1px 2px rgba(20, 28, 46, .05), 0 12px 30px rgba(20, 28, 46, .05);
 
@@ -111,7 +111,7 @@
   --pos: #0f9d8f; --neg: #dc2626; --warn: #d97706;
   --radius: 13px; --radiusSm: 9px; --radiusXs: 7px;
   --font-ui: "Space Grotesk", system-ui, sans-serif;
-  --font-num: "Space Mono", ui-monospace, monospace;
+  --font-num: var(--font-ui);
   --shadow: 0 2px 0 rgba(20, 16, 40, .04), 0 14px 30px rgba(60, 40, 120, .08);
 }
 .app[data-theme="dark"][data-dir="bold"] {
@@ -148,7 +148,8 @@
 
 @layer utilities {
   /* tabular/numeric figures use the direction's number font */
-  .num { font-family: var(--font-num); }
+  /* Numbers use the UI font with tabular figures, so digits line up without a monospace face. */
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
   /* Bricolage Grotesque display font for headings/wordmarks */
   .font-display { font-family: var(--font-display); }
   /* BudgetIQ brand gradients (teal → violet) */
