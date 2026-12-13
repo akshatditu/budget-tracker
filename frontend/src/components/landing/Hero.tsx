@@ -7,7 +7,7 @@ const mono = { fontFamily: "'Space Mono', monospace" } as const;
 const DOTS = [
   { label: "Expense tracking", color: "#10b981" },
   { label: "Budget planning", color: "#0ea5e9" },
-  { label: "AI insights", color: "#8b5cf6" },
+  { label: "Voice entry", color: "#c2662d" },
   { label: "Savings goals", color: "#f59e0b" },
 ];
 
@@ -15,7 +15,7 @@ const LEGEND = [
   { label: "Bills", pct: "35%", color: "#0ea5e9" },
   { label: "Needs", pct: "27%", color: "#10b981" },
   { label: "Wants", pct: "22%", color: "#f59e0b" },
-  { label: "Investments", pct: "16%", color: "#8b5cf6" },
+  { label: "Investments", pct: "16%", color: "#c2662d" },
 ];
 
 export default function Hero() {
@@ -29,10 +29,10 @@ export default function Hero() {
         <motion.div variants={stagger} initial="hidden" animate="show">
           <motion.div variants={fadeUp}>
             <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-teal-600/20 bg-teal-600/10 py-1.5 pr-3.5 pl-2 text-[13px] font-semibold text-teal-700 dark:border-teal-400/25 dark:bg-teal-400/10 dark:text-teal-300">
-              <span className="grid h-5 w-5 place-items-center rounded-md bg-gradient-to-br from-teal-600 to-violet-600">
+              <span className="grid h-5 w-5 place-items-center rounded-md bg-gradient-to-br from-teal-600 to-amber-700">
                 <Sparkles size={12} className="text-white" />
               </span>
-              Smarter budgeting, powered by AI
+              Log spending by voice, sorted with AI
             </span>
           </motion.div>
 
@@ -42,16 +42,16 @@ export default function Hero() {
           >
             Smarter Budgeting.
             <br />
-            <GradientText>Powered by AI.</GradientText>
+            <GradientText>Sorted with AI.</GradientText>
           </motion.h1>
 
           <motion.p
             variants={fadeUp}
             className="mt-5 max-w-lg text-pretty text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-300"
           >
-            Track every expense, plan budgets that actually hold, and let an AI
-            co-pilot turn your transactions into insights, savings goals, and
-            clear financial analytics.
+            Track every expense, plan budgets that actually hold, and log
+            spending just by saying it. AI turns what you say into entries and
+            suggests a real category for anything left in Others.
           </motion.p>
 
           <motion.div
@@ -109,7 +109,7 @@ export default function Hero() {
                 </div>
               </div>
               <div className="mb-5 h-2.5 overflow-hidden rounded-md bg-slate-100 dark:bg-white/10">
-                <div className="h-full w-[70%] rounded-md bg-gradient-to-r from-teal-600 to-violet-600" />
+                <div className="h-full w-[70%] rounded-md bg-gradient-to-r from-teal-600 to-amber-700" />
               </div>
               <div className="mb-2.5 text-xs font-bold tracking-wider text-slate-400">
                 EXPENSE BREAKDOWN
@@ -120,7 +120,7 @@ export default function Hero() {
                     <circle r="44" fill="none" stroke="#0ea5e9" strokeWidth="16" strokeDasharray="92 184" transform="rotate(-90)" />
                     <circle r="44" fill="none" stroke="#10b981" strokeWidth="16" strokeDasharray="70 206" strokeDashoffset="-92" transform="rotate(-90)" />
                     <circle r="44" fill="none" stroke="#f59e0b" strokeWidth="16" strokeDasharray="48 228" strokeDashoffset="-162" transform="rotate(-90)" />
-                    <circle r="44" fill="none" stroke="#8b5cf6" strokeWidth="16" strokeDasharray="36 240" strokeDashoffset="-210" transform="rotate(-90)" />
+                    <circle r="44" fill="none" stroke="#c2662d" strokeWidth="16" strokeDasharray="36 240" strokeDashoffset="-210" transform="rotate(-90)" />
                   </g>
                 </svg>
                 <div className="grid flex-1 gap-2.5">
@@ -153,17 +153,16 @@ export default function Hero() {
             </div>
           </div>
 
-          {/* Floating: AI insight */}
+          {/* Floating: an AI category suggestion */}
           <div className="lp-float absolute -right-2 -bottom-6 z-20 max-w-[230px] rounded-2xl border border-white/70 bg-white/80 p-3.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl sm:-right-4 dark:border-white/10 dark:bg-white/10">
             <div className="mb-1.5 flex items-center gap-2">
-              <span className="grid h-6 w-6 place-items-center rounded-lg bg-gradient-to-br from-teal-600 to-violet-600">
+              <span className="grid h-6 w-6 place-items-center rounded-lg bg-gradient-to-br from-teal-600 to-amber-700">
                 <Sparkles size={13} className="text-white" />
               </span>
-              <span className="text-xs font-bold text-teal-700 dark:text-teal-300">AI Insight</span>
+              <span className="text-xs font-bold text-teal-700 dark:text-teal-300">AI suggestion</span>
             </div>
             <div className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
-              Cap dining at <b className="text-slate-900 dark:text-white">₹3,800</b> and you'll
-              hit your savings goal 9 days early.
+              “Blinkit order” is in Others. Move it to <b className="text-slate-900 dark:text-white">Groceries</b>?
             </div>
           </div>
         </motion.div>

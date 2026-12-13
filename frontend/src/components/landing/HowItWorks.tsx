@@ -3,8 +3,8 @@ import { Reveal, SectionHeading } from "./shared";
 const STEPS = [
   { n: "1", title: "Create Account", desc: "Sign up free in under a minute — no card required.", accent: false },
   { n: "2", title: "Add Transactions", desc: "Import, sync, or log spending in a couple of taps.", accent: false },
-  { n: "3", title: "AI Categorizes", desc: "Every expense is sorted and tagged automatically.", accent: true },
-  { n: "4", title: "View Insights", desc: "See trends, alerts, and AI advice on one dashboard.", accent: false },
+  { n: "3", title: "AI Suggests", desc: "Anything left in Others gets a suggested category you confirm.", accent: true },
+  { n: "4", title: "View Insights", desc: "See trends, pace and what needs attention on one dashboard.", accent: false },
   { n: "5", title: "Save More", desc: "Hit goals faster and watch your savings grow.", accent: false },
 ];
 
@@ -26,7 +26,7 @@ export default function HowItWorks() {
             <div
               className={`font-display mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl text-xl font-extrabold ${
                 s.accent
-                  ? "bg-gradient-to-br from-teal-600 to-violet-600 text-white"
+                  ? "bg-gradient-to-br from-teal-600 to-amber-700 text-white"
                   : s.n === "5"
                     ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                     : "bg-teal-600/10 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300"

@@ -25,8 +25,8 @@ const PLANS: Plan[] = [
     name: "Pro",
     price: "₹299",
     period: "per month",
-    tagline: "AI superpowers for people serious about saving.",
-    features: ["Everything in Free", "AI assistant & insights", "Smart auto-categorization", "Unlimited savings goals", "Spending predictions", "Excel export"],
+    tagline: "Voice entry and AI sorting for people serious about saving.",
+    features: ["Everything in Free", "Voice entry", "AI category suggestions", "Unlimited savings goals", "Excel export"],
     cta: "Get Started",
     featured: true,
   },
@@ -35,7 +35,7 @@ const PLANS: Plan[] = [
     price: "₹599",
     period: "per month",
     tagline: "For households and power users who want it all.",
-    features: ["Everything in Pro", "Up to 5 members", "Advanced reports", "Priority AI responses", "Dedicated support"],
+    features: ["Everything in Pro", "Up to 5 members", "Advanced reports", "Dedicated support"],
     cta: "Go Premium",
   },
 ];
@@ -60,7 +60,7 @@ export default function Pricing() {
               transition={{ delay: i * 0.1, duration: 0.5 }}
               className={`relative flex flex-col rounded-3xl border p-7 ${
                 p.featured
-                  ? "border-transparent bg-gradient-to-b from-teal-600 to-violet-600 text-white shadow-2xl shadow-teal-600/30 lg:-mt-4 lg:mb-0"
+                  ? "border-transparent bg-gradient-to-b from-teal-600 to-amber-700 text-white shadow-2xl shadow-teal-600/30 lg:-mt-4 lg:mb-0"
                   : "border-slate-200 bg-white text-slate-900 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-white"
               }`}
             >

@@ -6,11 +6,11 @@ import { Reveal, SectionHeading } from "./shared";
 const FAQS: { q: string; a: string }[] = [
   {
     q: "Is BudgetIQ really free to start?",
-    a: "Yes. You can track expenses, plan budgets, and use core AI insights on the free plan forever — no credit card required. Premium adds advanced forecasting, unlimited goals, and priority support.",
+    a: "Yes. You can track expenses, plan budgets, and log spending by voice on the free plan forever — no credit card required. Paid plans add unlimited goals and priority support.",
   },
   {
-    q: "How does the AI categorize my expenses?",
-    a: "BudgetIQ reads the merchant, amount, and context of each transaction and assigns it to the right category. It learns from your corrections, so it gets more accurate the more you use it.",
+    q: "How does the AI help sort my expenses?",
+    a: "When you speak an expense, AI turns it into a draft with amount, category, date and note for you to check. For spending left in Others, BudgetIQ suggests a category from the note, first from how you filed the same note before, then from AI. Nothing moves until you confirm it.",
   },
   {
     q: "Does it support multiple currencies?",

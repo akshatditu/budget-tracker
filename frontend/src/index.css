@@ -152,9 +152,9 @@
   .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
   /* Bricolage Grotesque display font for headings/wordmarks */
   .font-display { font-family: var(--font-display); }
-  /* BudgetIQ brand gradients (teal → violet) */
-  .bg-brand-gradient { background-image: linear-gradient(135deg, #0f9d8f, #7c3aed); }
-  .bg-brand-gradient-lt { background-image: linear-gradient(135deg, #0dd9c8, #a78bfa); }
+  /* BudgetIQ brand gradients (teal → copper) */
+  .bg-brand-gradient { background-image: linear-gradient(135deg, #0f9d8f, #b4530f); }
+  .bg-brand-gradient-lt { background-image: linear-gradient(135deg, #0dd9c8, #e0915c); }
   .bg-brand-gradient-dk { background-image: linear-gradient(135deg, #0f1217, #1a1230); }
   /* hidden scrollbars for in-card scroll regions */
   .scwrap { scrollbar-width: none; }
@@ -164,7 +164,7 @@
   .anim-drawer { animation: bt-drawer-in .28s cubic-bezier(.2, .8, .2, 1); }
   .bt-loader-mark { animation: bt-loader-pulse 1.4s ease-in-out infinite; }
   .bt-loader-ring {
-    background: conic-gradient(from 0deg, #0f9d8f, #7c3aed, #0dd9c8, #0f9d8f);
+    background: conic-gradient(from 0deg, #0f9d8f, #b4530f, #0dd9c8, #0f9d8f);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
     animation: bt-loader-spin 1s linear infinite;

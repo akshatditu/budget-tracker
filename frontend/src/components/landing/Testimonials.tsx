@@ -17,7 +17,7 @@ const ITEMS: Testimonial[] = [
     name: "Aarav Mehta",
     role: "Product Designer, Bengaluru",
     initials: "AM",
-    hue: "from-blue-500 to-indigo-600",
+    hue: "from-blue-500 to-teal-700",
   },
   {
     quote:
@@ -25,7 +25,7 @@ const ITEMS: Testimonial[] = [
     name: "Priya Sharma",
     role: "Freelance Consultant",
     initials: "PS",
-    hue: "from-violet-500 to-purple-600",
+    hue: "from-amber-600 to-amber-700",
   },
   {
     quote:

@@ -1,8 +1,8 @@
 import { Helmet } from "react-helmet-async";
 
-const TITLE = "BudgetIQ — Smarter Budgeting. Powered by AI.";
+const TITLE = "BudgetIQ — Smarter budgeting, with voice entry and AI sorting.";
 const DESCRIPTION =
-  "BudgetIQ unifies expense tracking, budget planning, AI insights, savings goals, and financial analytics into one beautifully simple workspace. Free to start.";
+  "BudgetIQ unifies expense tracking, budget planning, voice entry, AI category suggestions, savings goals, and financial analytics into one beautifully simple workspace. Free to start.";
 const URL = "https://budgetiq.app/";
 const OG_IMAGE = "https://budgetiq.app/og-image.png";
 

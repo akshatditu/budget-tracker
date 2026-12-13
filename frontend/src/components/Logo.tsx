@@ -1,7 +1,7 @@
 /**
  * BudgetIQ brand assets — icon + wordmark.
  * Faithful to the brand design doc: a self-contained gradient mark
- * (#0f9d8f → #7c3aed) with rising bars in a brighter teal→violet gradient,
+ * (#0f9d8f → #b4530f) with rising bars in a brighter teal→copper gradient,
  * and a Bricolage Grotesque wordmark whose "IQ" is gradient-filled.
  */
 import { useId } from "react";
@@ -27,11 +27,11 @@ export function BudgetIQIcon({ size = 36, className }: IconProps) {
       <defs>
         <linearGradient id={`${id}-a`} x1="0" y1="56" x2="56" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#0f9d8f" />
-          <stop offset="100%" stopColor="#7c3aed" />
+          <stop offset="100%" stopColor="#b4530f" />
         </linearGradient>
         <linearGradient id={`${id}-b`} x1="0" y1="56" x2="56" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#0dd9c8" />
-          <stop offset="100%" stopColor="#a78bfa" />
+          <stop offset="100%" stopColor="#e0915c" />
         </linearGradient>
       </defs>
       <rect width="56" height="56" rx="16" fill={`url(#${id}-a)`} />
@@ -77,7 +77,7 @@ export function BudgetIQText({
       style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}
     >
       <span style={{ color: light ? "#eef1f6" : "#14161f" }}>Budget</span>
-      <span className="bg-gradient-to-br from-[#0f9d8f] to-[#7c3aed] bg-clip-text font-extrabold text-transparent">
+      <span className="bg-gradient-to-br from-[#0f9d8f] to-[#b4530f] bg-clip-text font-extrabold text-transparent">
         IQ
       </span>
     </span>

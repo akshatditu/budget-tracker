@@ -4,9 +4,9 @@ import { Reveal, SectionHeading } from "./shared";
 const CARDS: { icon: LucideIcon; title: string; desc: string; iconClass: string }[] = [
   {
     icon: Sparkles,
-    title: "AI Powered",
-    desc: "Insights, predictions, and auto-budgets that get smarter the more you use them.",
-    iconClass: "bg-gradient-to-br from-teal-600 to-violet-600 text-white",
+    title: "AI where it helps",
+    desc: "Speak an expense to log it, and get a suggested category for anything left in Others.",
+    iconClass: "bg-gradient-to-br from-teal-600 to-amber-700 text-white",
   },
   {
     icon: Zap,
@@ -24,7 +24,7 @@ const CARDS: { icon: LucideIcon; title: string; desc: string; iconClass: string 
     icon: Smile,
     title: "Easy to Use",
     desc: "A calm, friendly design anyone can master — no spreadsheets, no finance degree.",
-    iconClass: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+    iconClass: "bg-amber-600/15 text-amber-700 dark:text-amber-500",
   },
 ];
 

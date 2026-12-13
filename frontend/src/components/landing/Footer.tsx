@@ -6,7 +6,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
     title: "Product",
     links: [
       { label: "Features", href: "#features" },
-      { label: "AI Assistant", href: "#ai" },
+      { label: "AI", href: "#ai" },
       { label: "Screenshots", href: "#gallery" },
       { label: "Pricing", href: "#" },
     ],
@@ -50,13 +50,13 @@ export default function Footer() {
                 style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}
               >
                 Budget
-                <span className="bg-gradient-to-br from-[#0f9d8f] to-[#7c3aed] bg-clip-text font-extrabold text-transparent dark:from-[#2dd4bf] dark:to-[#a78bfa]">
+                <span className="bg-gradient-to-br from-[#0f9d8f] to-[#b4530f] bg-clip-text font-extrabold text-transparent dark:from-[#2dd4bf] dark:to-[#e0915c]">
                   IQ
                 </span>
               </span>
             </a>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Smarter budgeting, powered by AI. Track, plan, and grow your money with confidence.
+              Smarter budgeting, with voice entry and AI sorting. Track, plan, and grow your money with confidence.
             </p>
             <div className="mt-5 flex gap-2.5">
               {SOCIALS.map(({ icon: Icon, label }) => (

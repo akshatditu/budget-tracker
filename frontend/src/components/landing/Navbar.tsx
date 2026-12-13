@@ -7,7 +7,7 @@ import { useAuth } from "../../lib/auth";
 
 const LINKS = [
   { label: "Features", href: "#features" },
-  { label: "AI Assistant", href: "#ai" },
+  { label: "AI", href: "#ai" },
   { label: "Screenshots", href: "#gallery" },
   { label: "FAQ", href: "#faq" },
 ];
@@ -49,7 +49,7 @@ export default function Navbar({
             style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}
           >
             Budget
-            <span className="bg-gradient-to-br from-[#0f9d8f] to-[#7c3aed] bg-clip-text font-extrabold text-transparent dark:from-[#2dd4bf] dark:to-[#a78bfa]">
+            <span className="bg-gradient-to-br from-[#0f9d8f] to-[#b4530f] bg-clip-text font-extrabold text-transparent dark:from-[#2dd4bf] dark:to-[#e0915c]">
               IQ
             </span>
           </span>
@@ -78,7 +78,7 @@ export default function Navbar({
           {user ? (
             <a
               href="/dashboard"
-              className="hidden rounded-xl bg-gradient-to-r from-teal-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 transition-shadow hover:shadow-xl hover:shadow-teal-600/40 sm:inline-flex"
+              className="hidden rounded-xl bg-gradient-to-r from-teal-600 to-amber-700 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 transition-shadow hover:shadow-xl hover:shadow-teal-600/40 sm:inline-flex"
             >
               Go to Dashboard
             </a>
@@ -92,7 +92,7 @@ export default function Navbar({
               </a>
               <a
                 href={loginHref}
-                className="hidden rounded-xl bg-gradient-to-r from-teal-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 transition-shadow hover:shadow-xl hover:shadow-teal-600/40 sm:inline-flex"
+                className="hidden rounded-xl bg-gradient-to-r from-teal-600 to-amber-700 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 transition-shadow hover:shadow-xl hover:shadow-teal-600/40 sm:inline-flex"
               >
                 Get Started
               </a>
@@ -130,7 +130,7 @@ export default function Navbar({
               ))}
               <a
                 href={user ? "/dashboard" : loginHref}
-                className="mt-2 block rounded-xl bg-gradient-to-r from-teal-600 to-violet-600 px-3 py-2.5 text-center text-sm font-semibold text-white"
+                className="mt-2 block rounded-xl bg-gradient-to-r from-teal-600 to-amber-700 px-3 py-2.5 text-center text-sm font-semibold text-white"
               >
                 {user ? "Go to Dashboard" : "Get Started"}
               </a>
