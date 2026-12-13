@@ -5,7 +5,7 @@ import { useV2BudgetMutations, useV2Categories, useV2Year } from "../../api/hook
 import { errorDetail } from "../../lib/api";
 import { useApp } from "../../lib/AppContext";
 import { money, MONTH_NAMES } from "../../lib/format";
-import type { BudgetCategory, V2Year, V2YearMonth } from "../../types/api";
+import type { BudgetCategory, V2Year, V2YearCategory, V2YearMonth } from "../../types/api";
 import { Button, Card, ProgressBar, Sheet } from "../../components/ui";
 import AmountSheet from "../../components/v2/AmountSheet";
 import BudgetCard from "../../components/v2/BudgetCard";
@@ -94,7 +94,7 @@ function Months({ yv, year }: { yv: V2Year; year: number }) {
   return (
     <div className="space-y-4">
       {cur && <ThisMonth m={cur} year={year} now={now} />}
-      <YearStrip year={year} months={yv.months} status={status} selected={selected} onSelect={setSelected} hasSavings={savingIds.size > 0}>
+      <YearStrip year={year} months={yv.months} status={status} selected={selected} onSelect={setSelected} saved={savingIds.size > 0 ? yv.totals.saved : null}>
         {sel && (
           <MonthDetail m={sel} status={status(sel)} savingsPlan={savingsPlan(sel.month)} hasSavings={savingIds.size > 0} onClose={() => setSelected(null)} />
         )}
@@ -207,7 +207,7 @@ function YearStrip({
   status,
   selected,
   onSelect,
-  hasSavings,
+  saved,
   children,
 }: {
   year: number;
@@ -215,15 +215,16 @@ function YearStrip({
   status: (m: V2YearMonth) => Status;
   selected: number | null;
   onSelect: (month: number | null) => void;
-  hasSavings: boolean;
+  /** Saved so far this year, every month counted (null when there are no Savings categories). */
+  saved: number | null;
   children: ReactNode;
 }) {
   const done = months.filter((m) => ["under", "over"].includes(status(m)));
   const over = done.filter((m) => status(m) === "over").length;
-  const saved = done.reduce((t, m) => t + m.invested, 0);
+  const savedNote = saved != null ? ` · ${money(saved)} saved in ${year}` : "";
   const summary = done.length
-    ? `${done.length - over} of ${done.length} months under budget${hasSavings ? ` · ${money(saved)} saved` : ""}`
-    : "Months show up here as they finish.";
+    ? `${done.length - over} of ${done.length} months under budget${savedNote}`
+    : `Months show up here as they finish.${savedNote}`;
   const fill = (s: Status) =>
     s === "over" ? "var(--neg)" : s === "under" ? "var(--accent)" : s === "current" ? "color-mix(in srgb, var(--accent) 45%, transparent)" : "transparent";
   const legend: [string, string][] = [
@@ -467,21 +468,56 @@ function Annual({ yv, year }: { yv: V2Year; year: number }) {
   const planned = yv.categories.filter((s) => s.annual != null && byId.has(s.category_id));
   const plannedIds = new Set(planned.map((s) => s.category_id));
   const available = categories.filter((c) => !plannedIds.has(c.id));
-  const total = planned.reduce((t, s) => t + (s.annual ?? 0), 0);
-  const spent = planned.reduce((t, s) => t + s.spent, 0);
+  const spending = planned.filter((s) => !s.is_investment);
+  const savings = planned.filter((s) => s.is_investment);
+  const { totals } = yv;
   const editCat = editing != null ? byId.get(editing) : undefined;
   const editStats = planned.find((s) => s.category_id === editing);
+
+  const card = (s: V2YearCategory) => {
+    const c = byId.get(s.category_id)!;
+    // The card shows what actually happened; the forecast gets its own, plainly worded line.
+    const note = !s.annual
+      ? (s.allocated > 0 ? `Set the amount · ${money(s.allocated)} already in months` : "Set the amount for the year")
+      : s.is_investment
+        ? null
+        : (s.pool ?? 0) < 0
+          ? `Heading for ${money(-(s.pool ?? 0))} over once open months use their budgets`
+          : `${money(s.pool ?? 0)} left to plan into months`;
+    return (
+      <BudgetCard
+        key={c.id}
+        category={c}
+        amount={s.annual ?? 0}
+        spent={s.spent}
+        note={note}
+        onEdit={() => setEditing(c.id)}
+        onRemove={() => setAnnual.mutate({ categoryId: c.id, amount: null })}
+      />
+    );
+  };
+  const tile = (label: string, value: number, plan: number, saving: boolean) => {
+    const diff = value - plan;
+    return (
+      <div className="rounded-[var(--radiusSm)] border border-line bg-surface p-3.5">
+        <p className="text-[10.5px] font-bold uppercase tracking-wide text-faint">{label}</p>
+        <p className="num mt-1 text-[18px] font-extrabold">{money(value)}</p>
+        <p className="text-[12px] font-medium text-dim">
+          of {money(plan)} plan
+          {plan > 0 && diff > 0 && (
+            <span className={`font-bold ${saving ? "text-[var(--accent2)]" : "text-neg"}`}> · {money(diff)} {saving ? "ahead" : "over"}</span>
+          )}
+        </p>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
       {planned.length > 0 && (
         <div className="grid grid-cols-2 gap-2.5">
-          {[["Annual budget", total], ["Spent so far", spent]].map(([l, v]) => (
-            <div key={l as string} className="rounded-[var(--radiusSm)] border border-line bg-surface p-3.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-wide text-faint">{l}</p>
-              <p className="num mt-1 text-[18px] font-extrabold">{money(v as number)}</p>
-            </div>
-          ))}
+          {tile("Spent so far", totals.spent, totals.spending_plan, false)}
+          {tile("Saved so far", totals.saved, totals.savings_plan, true)}
         </div>
       )}
 
@@ -501,26 +537,15 @@ function Annual({ yv, year }: { yv: V2Year; year: number }) {
             <Button className="mt-3" onClick={() => setPicking(true)}>Add categories</Button>
           </div>
         ) : (
-          <div className="grid gap-2.5 md:grid-cols-2">
-            {planned.map((s) => {
-              const c = byId.get(s.category_id)!;
-              return (
-                <BudgetCard
-                  key={c.id}
-                  category={c}
-                  amount={s.annual ?? 0}
-                  spent={s.spent}
-                  left={s.pool ?? 0}
-                  leftLabel="left to plan"
-                  note={!s.annual ? (s.allocated > 0 ? `Set the amount · ${money(s.allocated)} already in months` : "Set the amount for the year") : null}
-                  onEdit={() => setEditing(c.id)}
-                  onRemove={() => setAnnual.mutate({ categoryId: c.id, amount: null })}
-                />
-              );
-            })}
-          </div>
+          <div className="grid gap-2.5 md:grid-cols-2">{spending.map(card)}</div>
         )}
       </Card>
+
+      {savings.length > 0 && (
+        <Card title={`${year} savings goals`}>
+          <div className="grid gap-2.5 md:grid-cols-2">{savings.map(card)}</div>
+        </Card>
+      )}
 
       {editCat && editStats && (
         <AmountSheet

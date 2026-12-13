@@ -344,18 +344,30 @@ class V2YearMonth(BaseModel):
 
 class V2YearCategory(BaseModel):
     category_id: int
+    is_investment: bool
     annual: Optional[float]
     allocated: float
-    spent: float
+    spent: float  # for a Savings category, this is what was saved
+    over: Optional[float]  # actual: spent beyond the annual amount (None without one)
+    projected: Optional[float]  # forecast year use if open months spend their budgets (None without an annual amount)
     pool: Optional[float]
     budget_by_month: list[float]  # Jan..Dec
     spent_by_month: list[float]  # Jan..Dec
+
+
+class V2YearTotals(BaseModel):
+    spending_plan: float  # spending categories: annual amounts, or month budgets without one
+    spent: float
+    savings_plan: float  # Savings categories, same rule
+    saved: float
+    income: float
 
 
 class V2YearOut(BaseModel):
     year: int
     months: list[V2YearMonth]
     categories: list[V2YearCategory]
+    totals: V2YearTotals
 
 
 class V2SafeToSpend(BaseModel):

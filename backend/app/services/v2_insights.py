@@ -264,8 +264,8 @@ def _rules(*, led, y, month, day, dim, is_current, created, categories, avg_full
     for c in year["categories"]:
         if c["annual"] and c["category_id"] not in invest:
             used = c["spent"] / c["annual"]
-            if used > 1:
-                out.append({"kind": "pool_over", "tone": "bad", "category_id": c["category_id"], "amount": c["spent"] - c["annual"]})
+            if c["over"]:
+                out.append({"kind": "pool_over", "tone": "bad", "category_id": c["category_id"], "amount": c["over"]})
             elif used - elapsed >= POOL_AHEAD:
                 out.append({"kind": "pool_burn", "tone": "warn", "category_id": c["category_id"], "pct": used * 100, "months_left": 12 - month})
 

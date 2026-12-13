@@ -2,7 +2,14 @@
 
 Amounts are encrypted at rest, so rows are loaded and summed in Python. Investment
 categories are retained wealth: they're excluded from `spent` totals and reported as
-`invested` instead (same rule as v1)."""
+`invested` instead (same rule as v1).
+
+`year_view` is the one place the year's figures are worked out. Every screen reads its
+over/under and totals from here, so the same figure can't come out differently twice:
+  over       actual: spent beyond the annual amount (never counts unspent budgets)
+  projected  forecast: what the year uses if open months spend their budgets in full
+             (annual - pool); shown as "heading for", never as "over"
+  totals     spending and savings kept apart: plan vs actual for each, plus income"""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -109,13 +116,27 @@ def year_view(db: Session, by: BudgetYear, today: date | None = None) -> dict:
     categories = []
     for cat in cats:
         pool = _pool(cat, annual, alloc, spent, by.year, today)
+        cat_spent = sum(s for (c, _), s in spent.items() if c == cat.id)
+        cat_annual = annual.get(cat.id)
         categories.append({
             "category_id": cat.id,
-            "annual": annual.get(cat.id),
+            "is_investment": cat.is_investment,
+            "annual": cat_annual,
             "allocated": sum(a for (c, _), a in alloc.items() if c == cat.id),
-            "spent": sum(s for (c, _), s in spent.items() if c == cat.id),
+            "spent": cat_spent,
+            "over": max(cat_spent - cat_annual, 0.0) if cat_annual is not None else None,
+            "projected": cat_annual - pool["pool"] if pool else None,
             "pool": pool["pool"] if pool else None,
             "budget_by_month": [alloc.get((cat.id, m), 0.0) for m in range(1, 13)],
             "spent_by_month": [spent.get((cat.id, m), 0.0) for m in range(1, 13)],
         })
-    return {"year": by.year, "months": months, "categories": categories}
+    # A category's plan is its annual amount, or the sum of its month budgets without one.
+    plan = lambda c: c["annual"] if c["annual"] is not None else c["allocated"]  # noqa: E731
+    totals = {
+        "spending_plan": sum(plan(c) for c in categories if not c["is_investment"]),
+        "spent": sum(m["spent"] for m in months),
+        "savings_plan": sum(plan(c) for c in categories if c["is_investment"]),
+        "saved": sum(m["invested"] for m in months),
+        "income": sum(m["income"] for m in months),
+    }
+    return {"year": by.year, "months": months, "categories": categories, "totals": totals}

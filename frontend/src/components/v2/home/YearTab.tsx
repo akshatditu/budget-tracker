@@ -52,9 +52,8 @@ export default function YearTab({ yv, byId, onPickMonth }: { yv: V2Year; byId: B
 /* ---------- Hero: share of income kept ---------- */
 
 function Kept({ yv, current }: { yv: V2Year; current: number }) {
-  const spent = yv.months.reduce((a, m) => a + m.spent, 0);
-  const invested = yv.months.reduce((a, m) => a + m.invested, 0);
-  const income = yv.months.reduce((a, m) => a + m.income, 0);
+  const { spent, saved: invested, income, spending_plan: plan } = yv.totals;
+  const overPlan = spent - plan;
   const free = Math.max(income - spent - invested, 0);
   // When more went out than came in, shares are of what went out so the bar still adds up.
   const base = Math.max(income, spent + invested);
@@ -103,6 +102,15 @@ function Kept({ yv, current }: { yv: V2Year; current: number }) {
             ))}
           </div>
         </>
+      )}
+
+      {plan > 0 && (
+        <p className="mt-4 border-t pt-3.5 text-[14px] text-dim lg:mt-5 lg:text-[15px]" style={{ borderColor: C.divider }}>
+          Spending <strong className="tabular-nums text-ink">{money(spent)}</strong> of your <strong className="tabular-nums text-ink">{money(plan)}</strong> plan for {yv.year}
+          {overPlan > 0
+            ? <>, <strong className="tabular-nums" style={{ color: C.over }}>{money(overPlan)} over</strong>{current <= 12 ? " with time still to go" : ""}.</>
+            : <>, <strong className="tabular-nums text-ink">{money(-overPlan)} left</strong>.</>}
+        </p>
       )}
     </section>
   );
@@ -235,8 +243,8 @@ function AnnualBudgets({ yv, byId }: { yv: V2Year; byId: ById }) {
   const pools = yv.categories
     .filter((c) => (c.annual ?? 0) > 0 && byId.has(c.category_id) && !byId.get(c.category_id)!.is_investment)
     .sort((a, b) => b.spent / b.annual! - a.spent / a.annual!);
-  const over = pools.filter((c) => c.spent > c.annual!);
-  const ok = pools.filter((c) => c.spent <= c.annual!);
+  const over = pools.filter((c) => (c.over ?? 0) > 0);
+  const ok = pools.filter((c) => !c.over);
   const [picked, setFilter] = useState<Filter | null>(null);
   if (pools.length === 0) return null;
   const filter: Filter = picked ?? (over.length ? "over" : "all");
@@ -292,9 +300,9 @@ function AnnualBudgets({ yv, byId }: { yv: V2Year; byId: ById }) {
 function PoolRow({ c, cat, elapsed }: { c: V2YearCategory; cat: BudgetCategory; elapsed: number }) {
   const annual = c.annual!;
   const used = c.spent / annual;
-  const isOver = c.spent > annual;
+  const isOver = (c.over ?? 0) > 0;
   const usedPct = Math.round(used * 100);
-  const tail = isOver ? `+${money(c.spent - annual)}` : `${money(annual - c.spent)} left`;
+  const tail = isOver ? `+${money(c.over!)}` : `${money(annual - c.spent)} left`;
   const bar = (
     <div className="relative mt-2 h-[5px] rounded-full lg:mt-2.5" style={{ background: C.track }}>
       <div className="h-full rounded-full" style={{ width: `${Math.min(used, 1) * 100}%`, background: isOver ? C.overBar : "var(--accent)" }} />
@@ -340,7 +348,7 @@ function ExportYear({ yv, byId }: { yv: V2Year; byId: ById }) {
   const savings = cats.filter((c) => byId.get(c.category_id)!.is_investment);
   const budgetOf = (c: V2YearCategory) => c.annual ?? c.allocated;
   const totalBudget = spending.reduce((a, c) => a + budgetOf(c), 0);
-  const totalSpent = yv.months.reduce((a, m) => a + m.spent, 0);
+  const totalSpent = yv.totals.spent;
   const table: ExportTable = {
     header: ["Category", "Type", "Budget", "Spent", "Left"],
     rows: [...spending, ...savings].map((c) => {

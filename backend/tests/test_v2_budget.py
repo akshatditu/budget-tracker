@@ -108,3 +108,46 @@ def test_duplicate_rows_rejected(client):
     _, rent, _ = _setup(tc, db, user)
     body = {"rows": [{"category_id": rent["id"], "amount": 1}, {"category_id": rent["id"], "amount": 2}]}
     assert tc.post(f"/api/v2/years/{Y}/months/4", json=body).status_code == 400
+
+
+def test_over_is_actual_and_forecast_is_separate(client):
+    """PM review case: Groceries showed +18,808 on Home and 19,195 on Annual; the gap was
+    December's unspent budget. `over` is actual; `projected` carries the forecast."""
+    from app.services.v2_budget import year_view
+    from app.services.v2_insights import month_insights
+
+    tc, db, user = client
+    fuel, rent, sip = _setup(tc, db, user)
+    tc.put(f"/api/v2/years/{Y}/categories/{fuel['id']}/annual", json={"amount": 100000})
+    tc.put(f"/api/v2/years/{Y}/categories/{sip['id']}/annual", json={"amount": 50000})
+    for m in (11, 12):
+        tc.post(f"/api/v2/years/{Y}/months/{m}", json={"rows": [
+            {"category_id": fuel["id"], "amount": 9000}, {"category_id": sip["id"], "amount": 30000},
+        ]})
+    by = db.query(BudgetYear).filter_by(year=Y).one()
+    db.add_all([
+        Entry(user_id=user.id, budget_year_id=by.id, category_id=fuel["id"], entry_date=date(Y, 11, 5), amount=110000),
+        Entry(user_id=user.id, budget_year_id=by.id, category_id=fuel["id"], entry_date=date(Y, 12, 5), amount=8613),
+        Entry(user_id=user.id, budget_year_id=by.id, category_id=sip["id"], entry_date=date(Y, 11, 6), amount=40000),
+        Entry(user_id=user.id, budget_year_id=by.id, category_id=sip["id"], entry_date=date(Y, 12, 6), amount=30000),
+    ])
+    db.commit()
+
+    today = date(Y, 12, 13)
+    yv = year_view(db, by, today)
+    f_ = next(c for c in yv["categories"] if c["category_id"] == fuel["id"])
+    assert f_["over"] == 18613  # spent 118,613 against 100,000
+    assert f_["projected"] == 119000  # December's full 9,000 budget counted
+    assert f_["projected"] - f_["annual"] - f_["over"] == 387  # the unspent December budget
+    s_ = next(c for c in yv["categories"] if c["category_id"] == sip["id"])
+    assert s_["is_investment"] and s_["over"] == 20000  # saved beyond plan (shown as "ahead")
+    r_ = next(c for c in yv["categories"] if c["category_id"] == rent["id"])
+    assert r_["over"] is None and r_["projected"] is None
+
+    # Spending and savings never mix, and December counts.
+    assert yv["totals"] == {"spending_plan": 100000, "spent": 118613, "savings_plan": 50000, "saved": 70000, "income": 0}
+
+    # Home's "over for the year" reads the same figure.
+    ins = month_insights(db, by, 12, today)
+    pool_over = next(i for i in ins["insights"] if i["kind"] == "pool_over")
+    assert pool_over["amount"] == f_["over"]
