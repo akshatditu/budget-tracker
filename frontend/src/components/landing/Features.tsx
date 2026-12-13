@@ -44,14 +44,14 @@ function Bullets({ items, color }: { items: string[]; color: string }) {
 const TXNS = [
   { icon: CreditCard, tint: "#0ea5e9", title: "Electricity Bill", sub: "Bills · Auto-categorized", amt: "-₹2,400", pos: false },
   { icon: ShoppingBag, tint: "#f59e0b", title: "Coffee & Lunch", sub: "Wants · Dining", amt: "-₹560", pos: false },
-  { icon: TrendingUp, tint: "#8b5cf6", title: "SIP — Index Fund", sub: "Investments · Recurring", amt: "+₹5,000", pos: true },
+  { icon: TrendingUp, tint: "#c2662d", title: "SIP — Index Fund", sub: "Investments · Recurring", amt: "+₹5,000", pos: true },
 ];
 
 const PLAN = [
   { label: "Bills", pct: 82, color: "#0ea5e9", warn: false },
   { label: "Needs", pct: 55, color: "#10b981", warn: false },
   { label: "Wants", pct: 93, color: "#f59e0b", warn: true },
-  { label: "Investments", pct: 40, color: "#8b5cf6", warn: false },
+  { label: "Investments", pct: 40, color: "#c2662d", warn: false },
 ];
 
 export default function Features() {
@@ -173,7 +173,7 @@ export default function Features() {
       {/* Row 3 — dashboard */}
       <Reveal className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
         <div>
-          <div className="mb-4 inline-grid h-12 w-12 place-items-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
+          <div className="mb-4 inline-grid h-12 w-12 place-items-center rounded-xl bg-amber-600/15 text-amber-700 dark:text-amber-500">
             <PieChart size={22} />
           </div>
           <h3 className="font-display mb-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
@@ -184,7 +184,7 @@ export default function Features() {
             one beautiful, glanceable view that updates the moment money moves.
           </p>
           <Bullets
-            color="#8b5cf6"
+            color="#c2662d"
             items={[
               "Savings-goal progress rings",
               "Reports & one-click CSV / PDF export",
@@ -197,7 +197,7 @@ export default function Features() {
             <div className="text-[13px] font-bold text-slate-900 dark:text-white">Cash flow</div>
             <div className="flex gap-2.5 text-[11px] text-slate-400">
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" />In</span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-500" />Out</span>
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-600" />Out</span>
             </div>
           </div>
           <svg viewBox="0 0 360 170" className="h-auto w-full">
@@ -212,7 +212,7 @@ export default function Features() {
             <line x1="0" y1="50" x2="360" y2="50" className="stroke-slate-200 dark:stroke-white/10" strokeWidth="1" />
             <path d="M5 120 L55 95 L105 105 L155 65 L205 80 L255 42 L305 56 L355 30 L355 140 L5 140 Z" fill="url(#cf-area)" />
             <polyline points="5,120 55,95 105,105 155,65 205,80 255,42 305,56 355,30" fill="none" stroke="#0f9d8f" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            <polyline points="5,128 55,118 105,124 155,110 205,118 255,100 305,112 355,96" fill="none" stroke="#7c3aed" strokeWidth="2.5" strokeDasharray="4 5" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
+            <polyline points="5,128 55,118 105,124 155,110 205,118 255,100 305,112 355,96" fill="none" stroke="#b4530f" strokeWidth="2.5" strokeDasharray="4 5" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
             <circle cx="255" cy="42" r="5" className="fill-white dark:fill-[#12161f]" stroke="#0f9d8f" strokeWidth="3" />
             <circle cx="355" cy="30" r="5" className="fill-white dark:fill-[#12161f]" stroke="#0f9d8f" strokeWidth="3" />
           </svg>
@@ -233,10 +233,10 @@ export default function Features() {
 }
 
 const STRIP = [
-  { icon: AlignLeft, title: "Smart Categories", body: "AI tags every transaction and learns your habits over time." },
+  { icon: AlignLeft, title: "Smart Categories", body: "AI suggests a category from each note, starting with how you filed it before." },
   { icon: FileText, title: "Reports", body: "Monthly, category, and annual roll-ups generated automatically." },
   { icon: Download, title: "Export Data", body: "Download clean CSV or PDF anytime — your data is always yours." },
-  { icon: Clock, title: "Savings Goals", body: "Set targets and let AI route spare cash to reach them faster." },
+  { icon: Clock, title: "Savings Goals", body: "Set targets and track each one apart from your spending." },
 ];
 
 export function FeatureStrip() {

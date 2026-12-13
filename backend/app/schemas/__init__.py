@@ -484,6 +484,29 @@ class V2EntryOut(BaseModel):
     recurring: bool = False  # auto-posted by a recurring payment
 
 
+class V2SuggestIn(BaseModel):
+    note: str = Field(min_length=1, max_length=255)
+    ai: bool = False  # also ask the model when history has no match
+
+
+class V2SuggestOut(BaseModel):
+    category_id: Optional[int]
+    source: Optional[str]  # history | ai
+
+
+class V2OthersEntry(BaseModel):
+    id: int
+    entry_date: date
+    amount: float
+    note: Optional[str]
+    category_id: Optional[int]  # suggested category, if one fits
+    source: Optional[str]  # history | ai
+
+
+class V2OthersOut(BaseModel):
+    entries: list[V2OthersEntry]
+
+
 class VoiceTextIn(BaseModel):
     year: int
     text: str = Field(min_length=1, max_length=500)

@@ -64,7 +64,7 @@ export default function ScreenshotGallery() {
               <defs>
                 <linearGradient id="gal-bar" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#0f9d8f" />
-                  <stop offset="100%" stopColor="#7c3aed" />
+                  <stop offset="100%" stopColor="#b4530f" />
                 </linearGradient>
               </defs>
               {[
@@ -92,19 +92,19 @@ export default function ScreenshotGallery() {
               <path d="M10 110 L50 86 L90 96 L130 60 L170 76 L210 40 L230 30 L230 130 L10 130 Z" fill="url(#gal-area)" />
               <polyline points="10,110 50,86 90,96 130,60 170,76 210,40 230,30" fill="none" stroke="#0f9d8f" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
               <circle cx="170" cy="76" r="4.5" className="fill-white dark:fill-[#12161f]" stroke="#0f9d8f" strokeWidth="3" />
-              <circle cx="230" cy="30" r="4.5" className="fill-white dark:fill-[#12161f]" stroke="#7c3aed" strokeWidth="3" />
+              <circle cx="230" cy="30" r="4.5" className="fill-white dark:fill-[#12161f]" stroke="#b4530f" strokeWidth="3" />
             </svg>
           </div>
         </Tile>
 
-        {/* AI Chat */}
-        <Tile title="AI Chat">
+        {/* Voice entry */}
+        <Tile title="Voice entry">
           <div className="grid gap-2.5 p-4 sm:p-5">
-            <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-gradient-to-br from-teal-600 to-violet-600 px-3.5 py-2.5 text-xs text-white">
-              Find unused subscriptions
+            <div className="ml-auto max-w-[80%] rounded-2xl rounded-br-sm bg-gradient-to-br from-teal-600 to-amber-700 px-3.5 py-2.5 text-xs text-white">
+              “Petrol dhai hazaar, kal”
             </div>
             <div className="max-w-[88%] rounded-2xl rounded-bl-sm bg-slate-100 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:bg-white/5 dark:text-slate-300">
-              Found 3 — cancelling all saves ₹1,178/mo.
+              Fuel · ₹2,500 · yesterday. Check it and tap Add.
             </div>
           </div>
         </Tile>
@@ -115,7 +115,7 @@ export default function ScreenshotGallery() {
             {[
               { label: "Bills", pct: 82, color: "#0ea5e9" },
               { label: "Wants", pct: 93, color: "#f59e0b" },
-              { label: "Invest", pct: 40, color: "#8b5cf6" },
+              { label: "Invest", pct: 40, color: "#c2662d" },
             ].map((p) => (
               <div key={p.label}>
                 <div className="mb-1.5 flex justify-between text-xs text-slate-600 dark:text-slate-300">
@@ -135,7 +135,7 @@ export default function ScreenshotGallery() {
           <div className="flex items-center justify-around p-4 sm:p-5">
             {[
               { pct: "72%", dash: "136 188", color: "#10b981" },
-              { pct: "90%", dash: "170 188", color: "#8b5cf6" },
+              { pct: "90%", dash: "170 188", color: "#c2662d" },
             ].map((g) => (
               <svg key={g.pct} width="76" height="76" viewBox="0 0 76 76">
                 <circle cx="38" cy="38" r="30" fill="none" className="stroke-slate-100 dark:stroke-white/10" strokeWidth="8" />
@@ -154,7 +154,7 @@ export default function ScreenshotGallery() {
             {[
               { label: "June statement", fmt: "PDF", color: "#0ea5e9" },
               { label: "Category breakdown", fmt: "CSV", color: "#10b981" },
-              { label: "Annual roll-up 2026", fmt: "PDF", color: "#8b5cf6" },
+              { label: "Annual roll-up 2026", fmt: "PDF", color: "#c2662d" },
             ].map((r) => (
               <div key={r.label} className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 dark:bg-white/5">
                 <span className="h-2 w-2 rounded" style={{ background: r.color }} />

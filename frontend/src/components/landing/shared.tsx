@@ -66,7 +66,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 /** Brand gradient text used in headings. */
 export function GradientText({ children }: { children: ReactNode }) {
   return (
-    <span className="lp-animate-gradient bg-gradient-to-r from-teal-600 via-violet-500 to-teal-400 bg-clip-text text-transparent dark:from-teal-400 dark:via-violet-400 dark:to-teal-300">
+    <span className="lp-animate-gradient bg-gradient-to-r from-teal-600 via-amber-600 to-teal-400 bg-clip-text text-transparent dark:from-teal-400 dark:via-amber-500 dark:to-teal-300">
       {children}
     </span>
   );
@@ -115,7 +115,7 @@ export function PrimaryButton({
       whileHover={{ scale: 1.03, y: -1 }}
       whileTap={{ scale: 0.97 }}
       transition={{ type: "spring", stiffness: 400, damping: 17 }}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 transition-shadow hover:shadow-xl hover:shadow-teal-600/40 ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-amber-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-600/25 transition-shadow hover:shadow-xl hover:shadow-teal-600/40 ${className}`}
     >
       {children}
     </motion.a>

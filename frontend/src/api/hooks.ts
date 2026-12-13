@@ -2,6 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { useEffect } from "react";
 import { api } from "../lib/api";
 import type {
+  V2OthersEntry,
+  V2Suggestion,
   AnnualBudgetRow,
   AnnualBudgetSet,
   AnnualBudgetSetResult,
@@ -464,6 +466,24 @@ export const useVoiceParse = (year: number) => ({
     mutationFn: (text: string) => api.post<VoiceParseResult>("/v2/voice/parse-text", { year, text }).then((r) => r.data),
   }),
 });
+
+/** History-only suggestion for one note (cheap; safe to ask as the user types). */
+export const useSuggestCategory = (note: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["v2-suggest", note.trim().toLowerCase()],
+    queryFn: () => api.post<V2Suggestion>("/v2/suggest-category", { note: note.trim() }).then((r) => r.data),
+    enabled: enabled && note.trim().length >= 3,
+    staleTime: Infinity,
+  });
+
+/** The year's Others entries with suggestions. AI-backed, so fetched once per visit. */
+export const useV2Others = (year: number) =>
+  useQuery({
+    queryKey: ["v2-others", year],
+    queryFn: () => get<{ entries: V2OthersEntry[] }>(`/v2/years/${year}/others`).then((r) => r.entries),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
 
 export const useV2EntryMutations = (year: number) => {
   const qc = useQueryClient();

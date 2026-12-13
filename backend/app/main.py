@@ -22,6 +22,7 @@ from app.routers import (
     v2_income,
     v2_migrate,
     v2_recurring,
+    v2_suggest,
     v2_voice,
     views,
     years,
@@ -66,6 +67,7 @@ app.include_router(v2_entries.router)
 app.include_router(v2_income.router)
 app.include_router(v2_recurring.router)
 app.include_router(v2_voice.router)
+app.include_router(v2_suggest.router)
 app.include_router(v2_migrate.router)
 
 

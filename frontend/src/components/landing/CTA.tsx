@@ -10,7 +10,7 @@ export default function CTA() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-80px" }}
         transition={{ duration: 0.6 }}
-        className="relative mx-auto max-w-5xl overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-teal-600 via-violet-600 to-violet-700 px-6 py-16 text-center shadow-2xl shadow-teal-600/30 sm:px-12 sm:py-20"
+        className="relative mx-auto max-w-5xl overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-teal-600 via-amber-700 to-amber-800 px-6 py-16 text-center shadow-2xl shadow-teal-600/30 sm:px-12 sm:py-20"
       >
         {/* decorative glow */}
         <div aria-hidden className="pointer-events-none absolute inset-0">

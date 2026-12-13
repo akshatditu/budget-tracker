@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 const BILLS = "#0ea5e9";
 const NEEDS = "#10b981";
 const WANTS = "#f59e0b";
-const INVEST = "#8b5cf6";
+const INVEST = "#c2662d";
 const BRAND = "#2563eb";
 
 /** A faux browser chrome wrapper around any screenshot/mockup. */
