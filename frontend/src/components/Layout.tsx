@@ -96,14 +96,16 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
     (isV2 && ["/dashboard", "/dashboard/activity"].includes(pathname.replace(/\/$/, "")));
 
   // Each new session opens on the v2 year (the current year once it's v2, else the
-  // next one, i.e. 2027 from now on); older years stay one tap away.
+  // next one, i.e. 2027 from now on) and on today's month; older ones stay one tap away.
   useEffect(() => {
     if (years.length === 0 || sessionStorage.getItem("bt.yearPicked")) return;
     sessionStorage.setItem("bt.yearPicked", "1");
-    const thisYear = new Date().getFullYear();
+    const now = new Date();
+    const thisYear = now.getFullYear();
     const v2 = years.filter((y) => y.version === 2 && y.live && y.year >= thisYear).map((y) => y.year).sort((a, b) => a - b)[0];
     if (v2 !== undefined) setYear(v2);
-  }, [years, setYear]);
+    setMonth(v2 !== undefined && v2 > thisYear ? 1 : now.getMonth() + 1);
+  }, [years, setYear, setMonth]);
 
   // Fall back to the most recent existing year if the stored one is gone.
   useEffect(() => {
@@ -147,11 +149,22 @@ function YearMonthBar({ mobile = false }: { mobile?: boolean }) {
       ))}
     </div>
   );
+  // Stepping past January or December moves the year too (Jan 2026 back is Dec 2025).
+  // Back stops at the first year; forward past the last one asks to set it up.
+  const hasPrevYear = years.some((it) => it.year === year - 1);
+  const stepMonth = (d: -1 | 1) => {
+    const m = month + d;
+    if (m >= 1 && m <= 12) return setMonth(m);
+    if (years.some((it) => it.year === year + d)) {
+      setYear(year + d);
+      setMonth(d < 0 ? 12 : 1);
+    } else if (d > 0) setNewYear(year + 1);
+  };
   const monthPill = showMonth && (
     <div className={pill}>
-      <button className={arrow} onClick={() => setMonth(month === 1 ? 12 : month - 1)}><ChevronLeft size={15} /></button>
+      <button className={`${arrow} disabled:opacity-30`} disabled={month === 1 && !hasPrevYear} onClick={() => stepMonth(-1)}><ChevronLeft size={15} /></button>
       <span className="min-w-12 text-center text-sm font-bold">{mobile ? MONTH_SHORT[month - 1] : MONTH_NAMES[month - 1]}</span>
-      <button className={arrow} onClick={() => setMonth(month === 12 ? 1 : month + 1)}><ChevronRight size={15} /></button>
+      <button className={arrow} onClick={() => stepMonth(1)}><ChevronRight size={15} /></button>
     </div>
   );
 

@@ -176,7 +176,7 @@ function Compared({ ins, byId }: { ins: V2Insights; byId: ById }) {
       </div>
       <div className="grid grid-cols-2 gap-2 lg:gap-3">
         {stat(`vs ${lastName}${byDay}`, dLast, ins.compare.last_month == null ? "" : `${money(ins.compare.last_month)} last month`)}
-        {stat(`vs ${n}-month average`, dAvg, ins.compare.average == null ? "" : `${money(ins.compare.average)} usual`)}
+        {stat(`vs ${n}-month average${byDay}`, dAvg, ins.compare.average == null ? "" : `${money(ins.compare.average)} usual`)}
       </div>
       {movers.length > 0 && (
         <div>
@@ -207,7 +207,7 @@ function WhereItWent({ ins, byId }: { ins: V2Insights; byId: ById }) {
     <section aria-label={`Where ${MONTH_NAMES[ins.month - 1]} went`} className={`${CARD} min-w-0 lg:flex-[2_1_520px]`}>
       <div className="flex flex-col gap-0.5 lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-between lg:gap-3">
         <h2 className={H2}>Where {MONTH_NAMES[ins.month - 1]} went</h2>
-        <span className="text-[13px] text-dim">{used.length} of {rows.length} categories used so far</span>
+        <span className="text-[13px] text-dim">{used.length} of {rows.length} categories used{ins.is_current ? " so far" : ""}</span>
       </div>
       {used.length === 0 && <p className="mt-3 text-[14px] text-dim">No spending yet.</p>}
       <div className="mt-2 lg:mt-2.5">
