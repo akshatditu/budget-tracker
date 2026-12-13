@@ -593,19 +593,35 @@ export interface V2YearMonth {
 
 export interface V2YearCategory {
   category_id: number;
+  is_investment: boolean;
   annual: number | null;
   allocated: number;
+  /** For a Savings category, what was saved. */
   spent: number;
+  /** Actual: spent beyond the annual amount (null without one). For Savings, saved beyond plan. */
+  over: number | null;
+  /** Forecast: the year's use if open months spend their budgets in full (null without an annual amount). */
+  projected: number | null;
   pool: number | null;
   /** Jan..Dec */
   budget_by_month: number[];
   spent_by_month: number[];
 }
 
+/** The year's totals, spending and savings kept apart. A plan is the annual amount, or the month budgets without one. */
+export interface V2YearTotals {
+  spending_plan: number;
+  spent: number;
+  savings_plan: number;
+  saved: number;
+  income: number;
+}
+
 export interface V2Year {
   year: number;
   months: V2YearMonth[];
   categories: V2YearCategory[];
+  totals: V2YearTotals;
 }
 
 /** v2 Home insights for one month (GET /v2/years/{year}/insights/{month}). */
