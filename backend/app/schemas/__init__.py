@@ -206,12 +206,14 @@ class AssetHoldingCreate(BaseModel):
     category: str
     name: Optional[str] = None
     amount: float
+    owner: Optional[str] = Field(default=None, max_length=60)
 
 
 class AssetHoldingUpdate(BaseModel):
     category: Optional[str] = None
     name: Optional[str] = None
     amount: Optional[float] = None
+    owner: Optional[str] = Field(default=None, max_length=60)
 
 
 class AssetHoldingOut(ORMModel):
@@ -220,6 +222,12 @@ class AssetHoldingOut(ORMModel):
     name: Optional[str]
     amount: float
     as_of_date: date
+    owner: Optional[str]
+
+
+class NetWorthPoint(ORMModel):
+    month: date  # first day of the month
+    amount: float
 
 
 # ---- Subscriptions / recurring payments ----

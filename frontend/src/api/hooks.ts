@@ -8,6 +8,7 @@ import type {
   AnnualRevisedPatch,
   AnnualRevisedResult,
   AssetHolding,
+  NetWorthPoint,
   AssetHoldingCreate,
   AssetHoldingUpdate,
   BudgetCategory,
@@ -279,6 +280,11 @@ export const useMonthSettingMutation = (year: number) => {
 // User-scoped (a current point-in-time picture spanning years), so no year in the key.
 export const useAssets = () =>
   useQuery({ queryKey: ["assets"], queryFn: () => get<AssetHolding[]>("/assets") });
+
+/** Monthly net worth totals, oldest first. Every holding change rewrites this month's
+ *  point, so the asset mutations' ["assets"] invalidation refreshes it too. */
+export const useAssetHistory = () =>
+  useQuery({ queryKey: ["assets", "history"], queryFn: () => get<NetWorthPoint[]>("/assets/history") });
 
 export const useAssetMutations = () => {
   const qc = useQueryClient();

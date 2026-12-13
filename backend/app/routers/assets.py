@@ -8,10 +8,27 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models import AssetHolding, User
-from app.schemas import AssetHoldingCreate, AssetHoldingOut, AssetHoldingUpdate
+from app.models import AssetHolding, NetWorthSnapshot, User
+from app.schemas import AssetHoldingCreate, AssetHoldingOut, AssetHoldingUpdate, NetWorthPoint
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
+
+
+def _snapshot(db: Session, user: User) -> None:
+    """Record this month's net worth total (overwriting earlier changes this month)."""
+    total = sum(float(a) for a in db.scalars(select(AssetHolding.amount).where(AssetHolding.user_id == user.id)))
+    month = date.today().replace(day=1)
+    row = db.scalars(select(NetWorthSnapshot).where(NetWorthSnapshot.user_id == user.id, NetWorthSnapshot.month == month)).first()
+    if row:
+        row.amount = total
+    else:
+        db.add(NetWorthSnapshot(user_id=user.id, month=month, amount=total))
+
+
+@router.get("/history", response_model=list[NetWorthPoint])
+def net_worth_history(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Net worth at the end of each month it changed, oldest first."""
+    return db.scalars(select(NetWorthSnapshot).where(NetWorthSnapshot.user_id == user.id).order_by(NetWorthSnapshot.month)).all()
 
 
 @router.get("", response_model=list[AssetHoldingOut])
@@ -34,9 +51,12 @@ def create_asset(
         category=payload.category,
         name=payload.name,
         amount=payload.amount,
+        owner=payload.owner,
         as_of_date=date.today(),  # stamped to the day it's added
     )
     db.add(holding)
+    db.flush()
+    _snapshot(db, user)
     db.commit()
     db.refresh(holding)
     return holding
@@ -55,6 +75,8 @@ def update_asset(
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(holding, k, v)
     holding.as_of_date = date.today()  # any edit re-stamps the "last updated" day
+    db.flush()
+    _snapshot(db, user)
     db.commit()
     db.refresh(holding)
     return holding
@@ -66,4 +88,6 @@ def delete_asset(holding_id: int, db: Session = Depends(get_db), user: User = De
     if holding is None or holding.user_id != user.id:
         raise HTTPException(404, "Asset holding not found")
     db.delete(holding)
+    db.flush()
+    _snapshot(db, user)
     db.commit()

@@ -400,6 +400,14 @@ export interface AssetHolding {
   amount: number;
   /** ISO "yyyy-MM-dd" — when this holding's value was last updated. */
   as_of_date: string;
+  /** Whose it is (You, Anjali, Papa, ...); null when not set. */
+  owner: string | null;
+}
+
+/** Net worth at the end of a month it changed (month = first day, "yyyy-MM-dd"). */
+export interface NetWorthPoint {
+  month: string;
+  amount: number;
 }
 
 // as_of_date is stamped server-side (the day of the edit), so it's not sent.
@@ -407,6 +415,7 @@ export interface AssetHoldingCreate {
   category: string;
   name?: string | null;
   amount: number;
+  owner?: string | null;
 }
 
 export interface AssetHoldingUpdate {
@@ -414,6 +423,7 @@ export interface AssetHoldingUpdate {
   category?: string;
   name?: string | null;
   amount?: number;
+  owner?: string | null;
 }
 
 // ---- Subscriptions / recurring payments ----
