@@ -60,7 +60,7 @@ function BrandMark() {
         style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}
       >
         Budget
-        <span className="bg-gradient-to-br from-[#0f9d8f] to-[#7c3aed] bg-clip-text text-transparent">
+        <span className="bg-gradient-to-br from-[#0f9d8f] to-[#b4530f] bg-clip-text text-transparent">
           IQ
         </span>
       </span>
@@ -190,6 +190,7 @@ const SCREEN_TITLES: Record<string, string> = {
   "/dashboard/categories": "Categories",
   "/dashboard/budget": "Budget",
   "/dashboard/activity": "Activity",
+  "/dashboard/sort-others": "Sort Others",
   "/dashboard/recurring": "Recurring",
 };
 
@@ -204,7 +205,7 @@ function MobileHeading() {
     <div className="min-w-0">
       <div className="truncate text-[11px] font-bold leading-none tracking-tight" style={{ fontFamily: "'Bricolage Grotesque', sans-serif" }}>
         Budget
-        <span className="bg-gradient-to-br from-[#0f9d8f] to-[#7c3aed] bg-clip-text font-extrabold text-transparent">
+        <span className="bg-gradient-to-br from-[#0f9d8f] to-[#b4530f] bg-clip-text font-extrabold text-transparent">
           IQ
         </span>
       </div>

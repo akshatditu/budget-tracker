@@ -678,6 +678,20 @@ export interface V2Insight {
   scope: "month" | "year";
 }
 
+/** A suggested category for a note: from the user's own history, or from the AI model. */
+export interface V2Suggestion {
+  category_id: number | null;
+  source: "history" | "ai" | null;
+}
+
+/** An entry filed under Others, with a suggested category if one fits. */
+export interface V2OthersEntry extends V2Suggestion {
+  id: number;
+  entry_date: string;
+  amount: number;
+  note: string | null;
+}
+
 export interface V2Entry {
   id: number;
   category_id: number;

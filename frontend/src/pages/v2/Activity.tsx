@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Receipt, Search, X } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useV2Categories, useV2Entries } from "../../api/hooks";
 import { useApp } from "../../lib/AppContext";
 import { money, MONTH_NAMES } from "../../lib/format";
@@ -87,6 +87,9 @@ export default function Activity() {
             )}
           </span>
         </div>
+      )}
+      {filtered?.name.toLowerCase() === "others" && entries.length > 0 && (
+        <Link to="/dashboard/sort-others" className="block px-1 text-[13px] font-bold text-[var(--accent2)]">Sort these into real categories →</Link>
       )}
       {all.length === 0 && <EmptyState icon={Receipt} title={`Nothing logged in ${MONTH_NAMES[month - 1]}`} hint="Tap + to add spending." />}
       {all.length > 0 && entries.length === 0 && <p className="px-1 py-6 text-center text-[14px] text-dim">Nothing matches.</p>}

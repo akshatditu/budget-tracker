@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useV2Categories, useV2Year } from "../../api/hooks";
 import { useApp } from "../../lib/AppContext";
 import { money, MONTH_NAMES } from "../../lib/format";
@@ -22,6 +23,23 @@ export default function Categories() {
         <h1 className="text-[26px] font-extrabold tracking-tight">Categories</h1>
         <p className="text-sm text-muted">What you budget for, with {MONTH_NAMES[month - 1]} {year} on each. Add them to the annual budget or to any month.</p>
       </div>
+
+      {(() => {
+        const others = categories?.find((c) => c.name.toLowerCase() === "others");
+        const inOthers = others ? yv?.categories.find((c) => c.category_id === others.id)?.spent ?? 0 : 0;
+        const spentAll = yv?.totals.spent ?? 0;
+        if (!others || inOthers < 1) return null;
+        return (
+          <Link to="/dashboard/sort-others" className="flex items-center gap-3 rounded-[var(--radius)] border border-line bg-surface px-4 py-3 hover:border-[var(--accent)]">
+            <Sparkles size={18} className="shrink-0 text-[var(--accent2)]" />
+            <span className="flex-1 text-[13.5px] text-dim">
+              <strong className="num text-ink">{money(inOthers)}</strong> of {year}'s spending
+              {spentAll > 0 && <> ({Math.round((inOthers / spentAll) * 100)}%)</>} is in Others. Sort it with suggestions from your notes.
+            </span>
+            <span className="text-[13px] font-bold text-[var(--accent2)]">Sort Others</span>
+          </Link>
+        );
+      })()}
 
       {/* Savings goals get their own section, apart from what you spend on. */}
       {[

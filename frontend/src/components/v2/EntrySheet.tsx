@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarPlus, Mic } from "lucide-react";
-import { useV2BudgetMutations, useV2Categories, useV2EntryMutations, useV2Year } from "../../api/hooks";
+import { CalendarPlus, Mic, Sparkles } from "lucide-react";
+import { useSuggestCategory, useV2BudgetMutations, useV2Categories, useV2EntryMutations, useV2Year } from "../../api/hooks";
 import { useApp } from "../../lib/AppContext";
 import { errorDetail } from "../../lib/api";
 import { defaultTxnDate, money, MONTH_NAMES } from "../../lib/format";
@@ -45,6 +45,12 @@ export default function EntrySheet({ entry, voice, onClose, onVoice }: { entry?:
   const [date, setDate] = useState(prefill?.entry_date ?? defaultTxnDate(year, month));
   const [note, setNote] = useState(prefill?.note ?? "");
   const [unplanned, setUnplanned] = useState<{ categoryId: number; month: number; amount: number } | null>(null);
+  // While it's filed under Others, offer the category this note usually goes to.
+  const inOthers = category?.name.toLowerCase() === "others";
+  const [debounced, setDebounced] = useState(note);
+  useEffect(() => { const t = setTimeout(() => setDebounced(note), 400); return () => clearTimeout(t); }, [note]);
+  const { data: hint } = useSuggestCategory(debounced, inOthers);
+  const suggested = inOthers && hint?.category_id ? categories.find((c) => c.id === hint.category_id) : undefined;
 
   const m = Number(date.slice(5, 7));
   const monthOpen = yv?.months.find((x) => x.month === m)?.created ?? false;
@@ -118,6 +124,13 @@ export default function EntrySheet({ entry, voice, onClose, onVoice }: { entry?:
         <DateField value={date} onChange={setDate} min={`${year}-01-01`} max={`${year}-12-31`} />
         <Input placeholder="Note" value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} />
       </div>
+      {suggested && (
+        <button onClick={() => setPicked(suggested.id)} className="mt-2 flex w-full items-center gap-2 rounded-[var(--radiusSm)] bg-surface2 px-3 py-2 text-left text-[12.5px] font-semibold text-dim hover:text-ink">
+          <Sparkles size={14} className="shrink-0 text-[var(--accent2)]" />
+          <span className="flex-1">You usually file "{note.trim()}" under <b className="text-ink">{suggested.name}</b></span>
+          <span className="font-bold text-[var(--accent2)]">Use it</span>
+        </button>
+      )}
 
       {yv && !monthOpen && (
         <div className="mt-3 flex items-center gap-3 rounded-[var(--radiusSm)] border border-line bg-surface2 px-3.5 py-3">

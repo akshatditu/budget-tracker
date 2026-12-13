@@ -23,6 +23,7 @@ import Categories from "./pages/v2/Categories";
 import Budget from "./pages/v2/Budget";
 import MonthBudget from "./pages/v2/MonthBudget";
 import Activity from "./pages/v2/Activity";
+import SortOthers from "./pages/v2/SortOthers";
 import RecurringV2 from "./pages/v2/RecurringV2";
 import IncomeV2 from "./pages/v2/IncomeV2";
 import MoveToV2 from "./pages/MoveToV2";
@@ -36,6 +37,7 @@ function YearRoutes() {
         <Route path="/budget" element={<Budget />} />
         <Route path="/budget/:month" element={<MonthBudget />} />
         <Route path="/activity" element={<Activity />} />
+        <Route path="/sort-others" element={<SortOthers />} />
         <Route path="/recurring" element={<RecurringV2 />} />
         <Route path="/income" element={<IncomeV2 />} />
         <Route path="/analytics" element={<Navigate to="/dashboard?view=year" replace />} />
