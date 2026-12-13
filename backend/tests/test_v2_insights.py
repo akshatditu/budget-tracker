@@ -145,3 +145,41 @@ def test_annual_pool_overspent_is_bad_news(client):
     got = {i["kind"]: i for i in month_insights(db, by, 11, today=date(Y, 11, 20))["insights"]}
     assert got["pool_over"]["amount"] == 2500 and got["pool_over"]["tone"] == "bad"
     assert "pool_burn" not in got
+
+
+def test_pace_leaves_recurring_out_and_year_items_stay_on_this_month(client):
+    """PM review: Rent and Insurance made December look 'ahead of pace', and the year's
+    overage showed on January too."""
+    tc, db, user = client
+    by, food, fuel, travel, sip = _setup(tc, db, user)
+    db.add(CategoryYearBudget(user_id=user.id, budget_year_id=by.id, category_id=food, amount=24000))
+    _month(db, user, by, 1, {food: 2000, fuel: 25000})
+    _month(db, user, by, 12, {food: 3000, fuel: 25000, sip: 50000})
+    db.add(RecurringPayment(user_id=user.id, kind="expense", name="Rent", category_id=fuel, amount=25000,
+                            frequency="monthly", start_date=date(Y, 1, 1), next_due_date=date(Y + 1, 1, 1)))
+    db.add(RecurringPayment(user_id=user.id, kind="income", name="Salary", amount=60000,
+                            frequency="monthly", start_date=date(Y, 1, 28), next_due_date=date(Y, 12, 28)))
+    _spend(db, user, by, fuel, date(Y, 12, 1), 25000)
+    _spend(db, user, by, food, date(Y, 1, 9), 30000)  # the year's food budget, blown in January
+    _spend(db, user, by, food, date(Y, 12, 3), 500)
+    db.add(IncomeEntry(user_id=user.id, budget_year_id=by.id, entry_date=date(Y, 12, 2), amount=10000, source="Bonus"))
+    db.commit()
+
+    dec = month_insights(db, by, 12, today=date(Y, 12, 13))
+    assert dec["spent"] == 25500 and dec["budget"] == 28000
+    # Without Rent on both sides: 500 spent of a 3,000 flexible budget.
+    assert dec["flex"] == {"budget": 3000, "spent": 500}
+    fuel_row = next(r for r in dec["categories"] if r["category_id"] == fuel)
+    assert fuel_row["fixed"] == 25000 and fuel_row["fixed_to_date"] == 25000
+    # The annual overage is a "year" item, shown on the month in progress.
+    pool = next(i for i in dec["insights"] if i["kind"] == "pool_over")
+    assert pool["scope"] == "year" and pool["amount"] == 30500 - 24000
+    # Plan vs income: 28,000 + 50,000 planned against 10,000 logged + 60,000 salary still due.
+    assert dec["plan"] == {"spending": 28000, "savings": 50000, "income": 70000}
+    # Food's December budget is 1,000 above an even share (24,000 / 12).
+    assert dec["above_share"] == 1000
+
+    jan = month_insights(db, by, 1, today=date(Y, 12, 13))
+    assert not jan["is_current"]
+    assert all(i["scope"] == "month" for i in jan["insights"])  # no year figures on a finished month
+    assert any(i["kind"] == "over_budget" for i in jan["insights"])

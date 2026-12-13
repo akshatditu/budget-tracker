@@ -637,9 +637,19 @@ export interface V2Insights {
   invested: number;
   income: number;
   safe_to_spend: { left: number; upcoming: number; days_left: number; per_day: number } | null;
+  /** Budget and spending with recurring payments taken out: what the pace marker measures. */
+  flex: { budget: number; spent: number };
+  /** The month's plan against its income (logged, plus recurring income still to come). */
+  plan: { spending: number; savings: number; income: number };
+  /** Month budgets above an even 1/12 share of their annual amounts. */
+  above_share: number;
   pace: { this_month: number[]; last_month: number[] | null };
   compare: { last_month: number | null; average: number | null; average_months: number };
-  categories: { category_id: number; spent: number; budget: number | null; last_month: number | null; average: number | null }[];
+  categories: {
+    category_id: number; spent: number; budget: number | null; last_month: number | null; average: number | null;
+    /** Recurring payments scheduled this month, and the part due by the counted day. */
+    fixed: number; fixed_to_date: number;
+  }[];
   upcoming: { name: string; category_id: number | null; date: string; amount: number; is_investment: boolean }[];
   insights: V2Insight[];
 }
@@ -654,6 +664,8 @@ export interface V2Insight {
   count: number | null;
   of: number | null;
   months_left: number | null;
+  /** "month": this month's budgets; "year": the year's annual budgets. */
+  scope: "month" | "year";
 }
 
 export interface V2Entry {

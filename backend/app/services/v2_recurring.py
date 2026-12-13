@@ -55,17 +55,26 @@ def post_due(db: Session, user: User, today: date) -> int:
     return posted
 
 
-def due_in_month(db: Session, user_id: int, year: int, month: int) -> dict[int, list[tuple[str, float]]]:
-    """category_id -> [(name, amount)] for expense occurrences falling in the month,
-    including ones already posted (used to pre-fill a month's budget)."""
+def scheduled_in_month(db: Session, user_id: int, year: int, month: int, kind: str = "expense") -> list[tuple[int | None, str, date, float]]:
+    """(category_id, name, date, amount) for every occurrence of the user's active recurring
+    payments of `kind` falling in the month, including ones already posted."""
     start = date(year, month, 1)
     end = date(year, month, calendar.monthrange(year, month)[1])
-    out: dict[int, list[tuple[str, float]]] = defaultdict(list)
+    out = []
     for r in db.scalars(select(RecurringPayment).where(
-        RecurringPayment.user_id == user_id, RecurringPayment.active.is_(True), RecurringPayment.kind == "expense"
+        RecurringPayment.user_id == user_id, RecurringPayment.active.is_(True), RecurringPayment.kind == kind
     )):
         # Count from the schedule anchor, not the cursor, so already-posted ones count too.
         shadow = type("S", (), {"start_date": r.start_date, "frequency": r.frequency, "end_date": r.end_date, "next_due_date": r.start_date})
-        for _ in occurrences_between(shadow, start, end):
-            out[r.category_id].append((r.name, f(r.amount)))
+        for d in occurrences_between(shadow, start, end):
+            out.append((r.category_id, r.name, d, f(r.amount)))
+    return out
+
+
+def due_in_month(db: Session, user_id: int, year: int, month: int) -> dict[int, list[tuple[str, float]]]:
+    """category_id -> [(name, amount)] for expense occurrences falling in the month,
+    including ones already posted (used to pre-fill a month's budget)."""
+    out: dict[int, list[tuple[str, float]]] = defaultdict(list)
+    for cid, name, _, amount in scheduled_in_month(db, user_id, year, month):
+        out[cid].append((name, amount))
     return out
