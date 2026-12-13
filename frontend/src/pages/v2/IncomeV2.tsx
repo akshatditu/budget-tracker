@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Repeat, Trash2 } from "lucide-react";
+import { Repeat } from "lucide-react";
+import RowMenu from "../../components/RowMenu";
 import { useV2Income, useV2IncomeMutations } from "../../api/hooks";
 import { useApp } from "../../lib/AppContext";
 import { errorDetail } from "../../lib/api";
@@ -51,7 +52,7 @@ export default function IncomeV2() {
                   <p className="text-[12px] font-medium text-dim">{x.entry_date.slice(8)} {MONTH_NAMES[i].slice(0, 3)}{x.recurring ? " · recurring" : ""}</p>
                 </div>
                 <span className="num text-[15px] font-extrabold">{money(x.amount)}</span>
-                <button aria-label="Delete income" onClick={() => remove.mutate(x.id)} className="text-faint hover:text-neg"><Trash2 size={15} /></button>
+                <RowMenu label={`${x.source} (${money(x.amount)})`} onDelete={() => remove.mutate(x.id)} />
               </div>
             ))}
           </div>

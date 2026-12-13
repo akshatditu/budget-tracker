@@ -74,3 +74,16 @@ def test_assets_are_user_scoped(client):
     assert tc.get("/api/assets").json() == []
     assert tc.patch(f"/api/assets/{theirs.id}", json={"amount": 1}).status_code == 404
     assert tc.delete(f"/api/assets/{theirs.id}").status_code == 404
+
+
+def test_owner_and_monthly_history(client):
+    tc, db, user, other = client
+    a = tc.post("/api/assets", json={"category": "Stocks", "name": "TCS", "amount": 1000, "owner": "Papa"}).json()
+    assert a["owner"] == "Papa"
+    tc.post("/api/assets", json={"category": "PPF", "amount": 500})
+    tc.patch(f"/api/assets/{a['id']}", json={"amount": 1500})
+    hist = tc.get("/api/assets/history").json()
+    # One row per month, overwritten by each change: the latest total.
+    assert hist == [{"month": date.today().replace(day=1).isoformat(), "amount": 2000}]
+    tc.delete(f"/api/assets/{a['id']}")
+    assert tc.get("/api/assets/history").json()[0]["amount"] == 500

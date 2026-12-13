@@ -343,7 +343,22 @@ class AssetHolding(Base):
     name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     amount: Mapped[float] = mapped_column(MONEY)
     as_of_date: Mapped[date] = mapped_column(Date, index=True)
+    owner: Mapped[str | None] = mapped_column(String(60), nullable=True)  # whose it is (You, Anjali, Papa, ...)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class NetWorthSnapshot(Base):
+    """The user's net worth total for a month, kept for the over-time chart. Written on
+    every holding change (the month's row is overwritten), so history starts with the
+    first change after this table exists. `amount` is encrypted like all money."""
+
+    __tablename__ = "net_worth_snapshots"
+    __table_args__ = (UniqueConstraint("user_id", "month", name="uq_net_worth_snapshot_month"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    month: Mapped[date] = mapped_column(Date)  # first day of the month
+    amount: Mapped[float] = mapped_column(MONEY)
 
 
 # ---------------------------------------------------------------------------
