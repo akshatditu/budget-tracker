@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { useV2Categories } from "../../api/hooks";
+import { useV2Categories, useV2Year } from "../../api/hooks";
+import { useApp } from "../../lib/AppContext";
+import { money, MONTH_NAMES } from "../../lib/format";
 import type { BudgetCategory } from "../../types/api";
 import CategorySheet from "../../components/v2/CategorySheet";
 import CategoryTile from "../../components/v2/CategoryTile";
@@ -8,13 +10,17 @@ import SavingsBadge from "../../components/v2/SavingsBadge";
 
 export default function Categories() {
   const { data: categories } = useV2Categories();
+  const { year, month } = useApp();
+  const { data: yv } = useV2Year(year);
+  // This month's numbers on each tile, from the same year figures Budget and Home use.
+  const stats = new Map(yv?.categories.map((c) => [c.category_id, { spent: c.spent_by_month[month - 1], budget: c.budget_by_month[month - 1] }]));
   const [editing, setEditing] = useState<BudgetCategory | "new" | null>(null);
 
   return (
     <div className="space-y-4">
       <div className="hidden lg:block">
         <h1 className="text-[26px] font-extrabold tracking-tight">Categories</h1>
-        <p className="text-sm text-muted">What you budget for. Add them to the annual budget or to any month.</p>
+        <p className="text-sm text-muted">What you budget for, with {MONTH_NAMES[month - 1]} {year} on each. Add them to the annual budget or to any month.</p>
       </div>
 
       {/* Savings goals get their own section, apart from what you spend on. */}
@@ -33,6 +39,16 @@ export default function Categories() {
               >
                 <CategoryTile icon={c.icon} color={c.color} size={46} />
                 <span className="line-clamp-2 text-[12.5px] font-bold leading-tight">{c.name}</span>
+                {(() => {
+                  const st = stats.get(c.id);
+                  if (!st || (!st.spent && !st.budget)) return <span className="text-[11.5px] font-medium text-faint">Nothing in {MONTH_NAMES[month - 1].slice(0, 3)}</span>;
+                  const over = st.budget > 0 && st.spent > st.budget && !c.is_investment;
+                  return (
+                    <span className={`text-[11.5px] font-semibold tabular-nums ${over ? "text-neg" : "text-dim"}`}>
+                      {money(st.spent)}{st.budget > 0 ? ` of ${money(st.budget)}` : c.is_investment ? " saved" : " unplanned"}
+                    </span>
+                  );
+                })()}
                 {c.is_investment && <SavingsBadge className="!absolute right-2 top-2" />}
               </button>
             ))}
